@@ -234,7 +234,7 @@ const actions: Record<string, (id: string) => unknown> = {
   resend: () => flush(), leave: () => leave(),
   password: () => later('Cambiar contraseña', 'Guardar', { fields: () => [{ n: 'new', label: 'Contraseña nueva', t: 'password' }, { n: 'again', label: 'Repítela', t: 'password' }], later: async (v) => { if (v.new !== v.again) throw new Error('Las contraseñas no coinciden.'); await C.setPassword(v.new ?? ''); return 'Contraseña cambiada'; } }),
   factor: async () => { const f = await C.newFactor(); later('Segundo factor', 'Activar', { fields: () => [{ n: 'x', label: `Agrega esta clave a tu app de autenticación y escribe el código que te dé: ${f.secret}`, t: 'note' }, { n: 'code', label: 'Código', t: 'number' }], extra: () => `<div class="more"><div><a class="mini" href="${esc(f.uri)}">Abrir autenticador</a></div></div>`, later: async (v) => { await C.code(f.id, (v.code ?? '').trim()); return 'Segundo factor activado'; } }); },
-  quick: () => open(() => F.quick(main())),
+  quick: () => open(() => (prefs.tab === 'planner' ? PF.add() : F.quick(main()))), 'money-quick': () => open(() => F.quick(main())),
   'new-account': () => open(() => F.accountForm(main(), 'cash')), 'new-asset': () => open(() => F.accountForm(main(), 'asset')), 'new-debt': () => open(() => F.accountForm(main(), 'debt')),
   account: (id) => open(() => F.accountView(id)), reconcile: (id) => open(() => F.reconcile(id)), revalue: (id) => open(() => F.revalue(id)), 'pay-debt': (id) => open(() => F.payDebt(id)), buy: () => open(() => F.buy(main())),
   'new-in': () => open(() => F.billForm('in', main())), 'new-out': () => open(() => F.billForm('out', main())), bill: (id) => open(() => F.settle(id)), 'move-bill': (id) => open(() => F.moveBill(id)),
@@ -242,7 +242,7 @@ const actions: Record<string, (id: string) => unknown> = {
   recurring: (id) => open(() => F.recurring(main(), id)), confirm: (key) => open(() => F.confirmRecurring(key)),
   skip: (key) => { const [id, m] = key.split('|'); commit('Recurrente omitido', () => now().recurring.find((r) => r.id === id)!.skipped.push(m)); close(); redraw(); },
   budget: () => open(() => F.budget(main())), tx: (id) => open(() => F.txView(id)),
-  'plan-income': () => open(() => PF.add('income')), 'plan-expense': (l) => open(() => PF.add('expense', l)), 'plan-line': (id) => open(() => PF.line(id)), 'plan-remove': (id) => open(() => PF.remove(id)), 'plan-link': (id) => open(() => PF.link(id)), 'plan-record': (id) => open(() => PF.record(id)), 'plan-share': (id) => open(() => PF.share(id)),
+  'plan-fold': (k) => { const n = 'fold-' + k; prefs.sub[n] = prefs.sub[n] === '1' ? '' : '1'; store.savePrefs(); redraw(); document.querySelector<HTMLElement>(`[data-do="plan-fold"][data-id="${k}"]`)?.focus({ preventScroll: true }); }, 'plan-line': (id) => open(() => PF.line(id)), 'plan-remove': (id) => open(() => PF.remove(id)), 'plan-link': (id) => open(() => PF.link(id)), 'plan-record': (id) => open(() => PF.record(id)), 'plan-share': (id) => open(() => PF.share(id)),
   'plan-loose': (k) => open(() => PF.loose(k as 'income')), 'plan-assign': (k) => open(() => PF.assign(k)), 'plan-targets': () => open(() => PF.targets()), 'plan-bring': () => open(() => PF.bring()),
   'plan-pick': (key) => { const [l, t] = key.split('|'); commit('Movimiento vinculado al plan', () => P.link(now(), P.plan(now()).lines.find((x) => x.id === l)!, PS.pv.month, t)); redraw(); open(() => PF.line(l)); toast('Vinculado'); },
   'plan-unlink': (id) => { const l = P.plan(now()).proofs.find((x) => x.id === id)!.line; commit('Movimiento desvinculado', () => { const p = P.plan(now()); p.proofs = p.proofs.filter((x) => x.id !== id); }); redraw(); open(() => PF.line(l)); },
@@ -332,8 +332,7 @@ document.addEventListener('change', (e) => {
   const el = e.target as HTMLSelectElement | HTMLInputElement, back = () => { redraw(); document.getElementById(el.id)?.focus(); };
   if ('scope' in el.dataset) { prefs.scope = el.value; store.savePrefs(); return back(); }
   if ('habitPick' in el.dataset) { HS.hv.habit = el.value; return back(); }
-  if ('planMonth' in el.dataset) { PS.pv.month = `${PS.pv.month.slice(0, 4)}-${el.value}`; return back(); }
-  if ('planYear' in el.dataset) { PS.pv.month = `${el.value}-${PS.pv.month.slice(5)}`; return back(); }
+  if ('planPick' in el.dataset) { PS.pv.month = el.value; return back(); }
   // a choice can change which fields apply
   if (el.closest('.sheet') && (el.tagName === 'SELECT' || el.type === 'date' || el.type === 'checkbox')) drawSheet(el.id);
 });

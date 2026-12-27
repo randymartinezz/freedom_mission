@@ -185,8 +185,6 @@ button.hit::after, .card.today::after {
 .hit .l { flex: 1; }
 
 /* ---- planner: a spreadsheet that reads like an app ---- */
-.pick { display: flex; gap: 8px; min-width: 0; }
-.pick select { border-radius: 22px; min-width: 0; font-weight: 600; }
 .center { text-align: center; }
 .gridtable { padding: 4px 16px; }
 .gridtable + .card { margin-top: var(--gap); }
@@ -298,3 +296,14 @@ button.tile { text-align: left; }
 /* tracker: what to do today first, the calendar right under it */
 .daybar { display: flex; align-items: center; gap: 8px; } .daybar b { flex: 1; font-size: 20px; font-weight: 700; letter-spacing: -.018em; } .daybar .icon { width: 36px; height: 36px; min-width: 36px; }
 .streakline { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--text-2); } .streakline b { color: var(--text); }
+
+/* the plan: one sheet, three columns */
+.daybar select { flex: 0 1 auto; field-sizing: content; min-width: 0; max-width: 240px; margin-right: auto; padding: 0 28px 0 0; height: 40px; font-size: 20px; font-weight: 700; letter-spacing: -.018em; background-color: transparent; box-shadow: none; border: 0; border-radius: 0; background-position: right 6px center; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.plan { padding: 0; overflow: hidden; } .plan .sums { display: grid; grid-template-columns: 1fr 1fr; padding: 14px 16px 12px; } .plan .sums > div + div { border-left: 1px solid var(--line); padding-left: 16px; } .plan .sums b { display: block; margin-top: 2px; font-size: 24px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.plan table { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; } .plan th { width: 51%; text-align: left; font-weight: 400; } .plan td, .plan thead th + th { width: 24.5%; text-align: right; } .plan tr > * { padding: 0 0 0 4px; border-top: 1px solid var(--line); height: 40px; font-size: 14.5px; vertical-align: middle; } .plan tr > :first-child { padding-left: 14px; } .plan tr > :last-child { padding-right: 14px; }
+.plan thead tr > * { height: 30px; font-size: 12.5px; color: var(--text-3); font-weight: 500; } .plan .pcell { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; column-gap: 7px; width: 100%; min-height: 40px; align-content: center; text-align: left; font-size: 15px; overflow-wrap: break-word; } .plan small { font-size: 12px; font-weight: 400; color: var(--text-3); }
+.plan .cap > * { background: rgba(255, 255, 255, .065); font-weight: 600; } .plan .cap .pcell { font-weight: 600; flex-wrap: nowrap; align-items: center; white-space: nowrap; font-size: 14px; letter-spacing: -.01em; } .plan .lv .pcell { font-size: 13px; letter-spacing: -.012em; white-space: nowrap; } .plan .cap i { flex: none; width: 12px; font-style: normal; color: var(--text-3); } .plan .sec tr:not(.cap) .pcell { padding-left: 19px; }
+.plan .sum > * { font-weight: 700; height: 46px; font-size: 14.5px; border-top: 1px solid rgba(255, 255, 255, .3); } .plan .none { color: var(--text-3); } .plan .up { color: var(--green); }
+.scroll > .daybar + .plan { margin-top: 10px; } .top + .daybar { margin-top: -10px; }
+@media (max-width: 350px) { .plan .sums { padding: 12px; } .plan .sums b { font-size: 21px; } .plan .sums .s { font-size: 12px; white-space: nowrap; } .plan .sums > div + div { padding-left: 12px; } .plan th { width: 52%; } .plan td, .plan thead th + th { width: 24%; } .plan tr > * { padding-left: 4px; font-size: 13.5px; } .plan .pcell { font-size: 14px; } .plan .cap .pcell, .plan .lv .pcell, .plan .sum > * { font-size: 12.5px; } .plan .sec tr:not(.cap) .pcell { padding-left: 12px; } .plan .cap .pcell { column-gap: 0; } .plan tr > :first-child { padding-left: 12px; } .plan tr > :last-child { padding-right: 12px; } }
+@media (max-width: 899px) { .plan td { white-space: nowrap; letter-spacing: -.012em; } }
