@@ -1,5 +1,5 @@
 /* Glass, in the manner of iOS. Floating layers (bar, buttons, sheet, toast)
-   blur what passes beneath them. The page is black; each box is a window of
+   blur what passes beneath them. The page lies in shadow; each box is a window of
    softly blurred glass onto one same scene, already blurred in the picture, so
    scrolling costs nothing. main.ts says which part of it each box shows. */
 :root {
@@ -18,6 +18,11 @@
 }
 html { background: #000; }
 body, .app { background: none; }
+/* The same blurred scene behind everything, much darker than the boxes. */
+body::before {
+  content: ''; position: fixed; z-index: -1; left: 0; right: 0; top: 0; height: 110vh; height: 110lvh; pointer-events: none;
+  background: linear-gradient(rgba(0, 0, 0, .72), rgba(0, 0, 0, .72)), url('./img/glass.webp') 50% 0 / max(100vw, 56.28vh) auto repeat-y #000;
+}
 .app { border: 0 !important; }
 
 /* ---- resting glass ---- */
