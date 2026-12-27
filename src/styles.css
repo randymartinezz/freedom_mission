@@ -17,10 +17,10 @@
   --text-3: rgba(242, 241, 238, 0.4);
   --text-4: rgba(242, 241, 238, 0.24);
 
-  --accent: #d92d20;
-  --accent-border: rgba(217, 45, 32, 0.35);
-  --accent-soft: rgba(217, 45, 32, 0.18);
-  --recovery: #2e7d5b;
+  --accent: #f4f4f4;
+  --accent-border: rgba(255, 255, 255, 0.35);
+  --accent-soft: rgba(255, 255, 255, 0.18);
+  --recovery: #bdbdbd;
 
   --r-md: 18px;
   --r-lg: 24px;
@@ -726,7 +726,7 @@ h1.has-logo {
 }
 
 .vimg.locked img {
-  filter: grayscale(0.85) brightness(0.6);
+  filter: grayscale(1) brightness(0.6);
 }
 
 /* ---------- goal card ---------- */
@@ -938,7 +938,7 @@ h1.has-logo {
 }
 
 .dots.err i {
-  border-color: #c9705f;
+  border-color: #fff;
   background: transparent;
 }
 
