@@ -6,7 +6,7 @@ import * as R from './review.ts';
 import * as A from './aims.ts';
 import * as H from './habits.ts';
 import { btn, cash, day, esc, head, monthName, rows, tile, type Form } from './ui.ts';
-import { ctx, now, ours } from './ctx.ts';
+import { ctx, now, ours, rich } from './ctx.ts';
 import { levels } from './plan-screen.ts';
 
 export const rv = { month: M.addMonths(M.today().slice(0, 7), -1) };
@@ -17,14 +17,16 @@ export function week(alerts: string[]): string {
   return `<p class="hint">Del ${day(a)} a hoy, ${day(t)}.</p><div class="grid-2">${tile('Ingresos', cash(f.income), `Semana anterior: ${cash(b.income)}`)}${tile('Gastos', cash(f.expense), `Semana anterior: ${cash(b.expense)}`)}${tile('Liquidez disponible', cash(p.available), `${cash(M.committed(s(), e))} comprometidos en 30 días`)}${tile('Presupuesto del mes', x.budget ? Math.round((x.spent / x.budget) * 100) + '%' : '–', x.budget ? `${cash(x.spent)} de ${cash(x.budget)}` : 'Sin presupuesto', x.budget && x.spent > x.budget ? 'late' : '')}</div>
     ${head('Requiere atención')}${alerts.length ? `<ul class="alerts">${alerts.map((y) => `<li>${esc(y)}</li>`).join('')}</ul>` : '<p class="empty">Nada pendiente.</p>'}${head('Obligaciones de los próximos 7 días')}${rows(next.map((d) => ({ title: d.text, sub: day(d.date), value: cash(d.usd), tone: d.late ? 'late' : '' })), 'Ninguna.')}${head('Niveles del mes')}${levels(x)}`;
 }
-const LINES: [string, keyof R.Picture][] = [['Ingresos reales', 'income'], ['Gastos reales', 'expense'], ['Resultado', 'net'], ['Patrimonio', 'netWorth'], ['Liquidez disponible', 'available'], ['Apartado', 'reserved'], ['Deudas', 'debt'], ['Por cobrar', 'toCollect'], ['Por pagar', 'toPay'], ['Presupuesto', 'budget'], ['Ejecutado', 'budgetSpent'], ['Meta de ahorro e inversión', 'savings']];
+const ALL: [string, keyof R.Picture][] = [['Ingresos reales', 'income'], ['Gastos reales', 'expense'], ['Resultado', 'net'], ['Patrimonio', 'netWorth'], ['Liquidez disponible', 'available'], ['Apartado', 'reserved'], ['Deudas', 'debt'], ['Por cobrar', 'toCollect'], ['Por pagar', 'toPay'], ['Presupuesto', 'budget'], ['Ejecutado', 'budgetSpent'], ['Meta de ahorro e inversión', 'savings']];
+/** Net worth belongs to Randy's private report only. */
+const lines = () => ALL.filter(([, k]) => k !== 'netWorth' || (rich() && !ours()));
 function before(m: string): R.Picture | null {
   const p = M.addMonths(m, -1), c = R.closing(s(), p);
   return c ? R.last(c).data : s().txs.some((t) => !t.void && t.date <= M.monthEnd(p)) ? R.picture(s(), p) : null;
 }
 function sheet(m: string): string {
   const c = R.closing(s(), m), d = c ? R.last(c).data : R.picture(s(), m), b = before(m);
-  return `<div class="card card-lg tablewrap"><table><thead><tr><th>${monthName(m)}</th><th>Mes</th><th>Anterior</th><th>Cambio</th></tr></thead><tbody>${LINES.map(([n, k]) => { const v = d[k] as number, w = b?.[k] as number | undefined; return `<tr><th>${n}</th><td>${cash(v)}</td><td>${w === undefined ? 'Sin datos' : cash(w)}</td><td>${w === undefined ? '–' : (v > w ? '+' : '') + cash(v - w)}</td></tr>`; }).join('')}</tbody></table></div>
+  return `<div class="card card-lg tablewrap"><table><thead><tr><th>${monthName(m)}</th><th>Mes</th><th>Anterior</th><th>Cambio</th></tr></thead><tbody>${lines().map(([n, k]) => { const v = d[k] as number, w = b?.[k] as number | undefined; return `<tr><th>${n}</th><td>${cash(v)}</td><td>${w === undefined ? 'Sin datos' : cash(w)}</td><td>${w === undefined ? '–' : (v > w ? '+' : '') + cash(v - w)}</td></tr>`; }).join('')}</tbody></table></div>
     ${d.aims.length ? head('Metas') + rows(d.aims.map((a) => ({ title: a.title, value: Math.round(a.progress * 100) + '%' })), '') : ''}`;
 }
 export function month(): string {
@@ -48,6 +50,6 @@ export function paper(m: string): string {
 }
 export function csvMonth(m: string): string {
   const c = R.closing(s(), m), d = c ? R.last(c).data : R.picture(s(), m), b = before(m), q = (v: string | number) => `"${String(v).replace(/^[=+\-@]/, (y) => (typeof v === 'number' ? y : "'" + y)).replace(/"/g, '""')}"`;
-  const out: (string | number)[][] = [['espacio', 'mes', 'estado', 'indicador', 'valor_usd', 'mes_anterior_usd'], ...LINES.map(([n, k]) => [title(), m, c ? 'cerrado' : 'abierto', n, (d[k] as number) / 100, b ? (b[k] as number) / 100 : 'sin datos']), ...s().aims!.map((a) => [title(), m, c ? 'cerrado' : 'abierto', 'Meta: ' + a.title, Math.round(A.progress(a, A.valueOn(s(), a, M.monthEnd(m) < M.today() ? M.monthEnd(m) : M.today())) * 100) + '%', ''])];
+  const out: (string | number)[][] = [['espacio', 'mes', 'estado', 'indicador', 'valor_usd', 'mes_anterior_usd'], ...lines().map(([n, k]) => [title(), m, c ? 'cerrado' : 'abierto', n, (d[k] as number) / 100, b ? (b[k] as number) / 100 : 'sin datos']), ...s().aims!.map((a) => [title(), m, c ? 'cerrado' : 'abierto', 'Meta: ' + a.title, Math.round(A.progress(a, A.valueOn(s(), a, M.monthEnd(m) < M.today() ? M.monthEnd(m) : M.today())) * 100) + '%', ''])];
   return '\ufeff' + out.map((r) => r.map(q).join(',')).join('\r\n');
 }

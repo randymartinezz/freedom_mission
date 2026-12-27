@@ -5,7 +5,7 @@ import type { State } from './model.ts';
 const KEY: Record<string, (x: any) => string> = {
   entities: (x) => x.id, accounts: (x) => x.id, txs: (x) => x.id, contacts: (x) => x.id, deals: (x) => x.id, tasks: (x) => x.id, bills: (x) => x.id,
   recurring: (x) => x.id, goals: (x) => x.id, decisions: (x) => x.id, rates: (x) => `${x.date}|${x.cur}`, reserves: (x) => `${x.goal}|${x.account}`, challenges: (x) => x.start,
-  habits: (x) => x.id, marks: (x) => x.id, aims: (x) => x.id, closings: (x) => x.id, reminders: (x) => x.id
+  habits: (x) => x.id, marks: (x) => x.id, aims: (x) => x.id, closings: (x) => x.id, reminders: (x) => x.id, wishes: (x) => x.id
 };
 export type Rec = { c: string; id: string; data: any };
 export const name = (r: { c: string; id: string }) => `${r.c}/${r.id}`;

@@ -51,5 +51,6 @@ export function example(): { personal: M.State; shared: M.State } {
   s.aims!.push({ id: M.uid(), title: 'Fondo de emergencia', category: 'Financiera', priority: 'Alta', due: M.addDays(now, 180), kind: 'money', metric: 'cash', base: 0, target: 1500000, history: [], created: first });
   u.aims!.push({ id: M.uid(), title: 'Primer viaje juntos', category: 'Viaje', priority: 'Alta', due: M.addDays(now, 150), kind: 'count', unit: '%', base: 0, target: 100, history: [{ date: first, value: 0 }, { date: now, value: 35 }], created: first });
   s.log = []; u.log = [];
+  s.wishes!.push({ id: 'ej-1', name: 'Reloj de ejemplo', category: 'Relojes', specs: 'Esfera oscura', year: String(Number(now.slice(0, 4)) + 1), priority: 1, status: 'Planificado', collection: true }, { id: 'ej-2', name: 'Auto de ejemplo', category: 'Automóviles', specs: 'Exterior blanco', year: String(Number(now.slice(0, 4)) + 1), priority: 2, status: 'Planificado', price: 5000000 }, { id: 'ej-3', name: 'Villa de ejemplo', category: 'Propiedades', status: 'Aspiracional', price: 60000000 });
   return { personal: s, shared: u };
 }

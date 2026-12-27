@@ -80,3 +80,16 @@ select t.fails($$select t.put(t.ours(), 'closings', '2026-01', 1, '{"item":{"ver
 select t.fails($$select t.put(t.ours(), 'closings', '2026-01', 1, 'null')$$, 'closing deleted');
 select t.put(t.ours(), 'closings', '2026-01', 1, '{"item":{"versions":[{"n":1},{"n":2}]}}');
 reset role;
+
+-- acquisitions: only Randy, only in his private workspace, even with a membership added by mistake
+set role authenticated; select t.login('randy@test.dev');
+select t.put(t.ws('randy@test.dev'), 'wishes', 'w1', 0, '{"item":{"name":"x"}}');
+select t.is((select count(*)::int from public.records where collection = 'wishes'), 1, 'Randy sees his acquisitions');
+select t.fails($$select t.put(t.ours(), 'wishes', 'w2', 0, '{"item":{}}')$$, 'acquisition in the shared space');
+select t.login('sol@test.dev', 'aal2');
+select t.fails($$select t.put(t.ws('sol@test.dev'), 'wishes', 'w2', 0, '{"item":{}}')$$, 'acquisition in Sol space');
+select t.is((select count(*)::int from public.records where collection = 'wishes') + (select count(*)::int from public.audit where collection = 'wishes'), 0, 'Sol sees no acquisition');
+reset role; insert into public.members select t.ws('randy@test.dev'), id from auth.users where email = 'sol@test.dev';
+set role authenticated; select t.login('sol@test.dev', 'aal2');
+select t.is((select count(*)::int from public.records where collection = 'wishes') + (select count(*)::int from public.audit where collection = 'wishes'), 0, 'not even with a wrong membership');
+reset role; delete from public.members m using auth.users u where u.id = m.user_id and u.email = 'sol@test.dev' and m.workspace_id = t.ws('randy@test.dev');

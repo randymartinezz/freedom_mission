@@ -65,7 +65,7 @@ export type State = {
   log: { at: string; what: string; by?: string }[];
   /** Absent in workspaces saved before the Planner existed. */
   planner?: Planner;
-  habits?: Habit[]; marks?: Mark[]; aims?: Aim[]; closings?: Closing[]; reminders?: { id: string; time: string }[];
+  habits?: Habit[]; marks?: Mark[]; aims?: Aim[]; closings?: Closing[]; wishes?: import('./wishes.ts').Wish[]; reminders?: { id: string; time: string }[];
 };
 
 export const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-5);
@@ -419,7 +419,7 @@ export const es = (x: string) => ES[x] ?? x;
 
 /** Fills in what a workspace saved by an earlier version does not have. */
 export function complete(s: State): State {
-  s.habits ??= []; s.marks ??= []; s.aims ??= []; s.closings ??= []; s.reminders ??= [];
+  s.habits ??= []; s.marks ??= []; s.aims ??= []; s.closings ??= []; s.reminders ??= []; s.wishes ??= [];
   return s;
 }
 

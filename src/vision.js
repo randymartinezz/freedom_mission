@@ -329,7 +329,7 @@ function levelProgress(v, levels) {
 }
 
 /* The roadmap and the goal cards; the Wealth screen arranges them. */
-function wealthParts() {
+function wealthParts(skip = []) {
   var nw = num(MONEY.netWorth);
   var p = levelProgress(nw, ROADMAP);
 
@@ -347,7 +347,7 @@ function wealthParts() {
     '<div class="road"><i style="width:' + (p * 100) + '%"></i>' + dots + '</div>' +
     '<div class="road-marks">' + marks + '</div></div>';
 
-  var cards = GOALS.map(function (g) {
+  var cards = GOALS.filter(function (g) { return !skip.includes(g.id); }).map(function (g) {
     return '<div>' +
       (g.label
         ? '<div class="kicker" style="margin:0 0 10px 4px">' + esc(g.label) + '</div>'

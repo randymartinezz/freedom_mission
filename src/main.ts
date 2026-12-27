@@ -11,18 +11,21 @@ import * as PF from './plan-forms.ts';
 import * as PS from './plan-screen.ts';
 import * as HS from './habit-screen.ts';
 import * as AS from './aim-screen.ts';
+import * as WS from './wish-screen.ts';
+import * as W from './wishes.ts';
 import * as RS from './review-screen.ts';
 import * as S from './screens.ts';
 import * as pin from './pin.ts';
 import * as store from './store.ts';
 import * as C from './cloud.ts';
 import * as A from './access.ts';
-import { ctx, now, type Space } from './ctx.ts';
+import { ctx, now, type Space, ours, rich } from './ctx.ts';
 import { btn, esc, sheet, ui, type Form } from './ui.ts';
 import { example } from './example.ts';
 
 const app = document.getElementById('app')!, { prefs } = store, SPACES: Space[] = ['personal', 'shared'];
-const TABS: [string, string][] = [['home', 'Inicio'], ['money', 'Dinero'], ['planner', 'Planificador'], ['wealth', 'Patrimonio'], ['vision', 'Visión']];
+const ALL_TABS: [string, string][] = [['home', 'Inicio'], ['money', 'Dinero'], ['planner', 'Planificador'], ['wealth', 'Patrimonio'], ['vision', 'Visión']];
+const TABS = () => ALL_TABS.filter(([t]) => t !== 'wealth' || rich());
 const PIN_LENGTH = 4;
 let gate: 'start' | 'newpin' | 'pin' | 'open' | 'broken' | 'account' = 'start';
 let first = '', digits = '', note = '', busy = false;
@@ -131,8 +134,8 @@ const ICONS: Record<string, string> = {
   planner: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8.500 3v4M15.500 3v4M9.500 10v10M4 15h16" stroke-linecap="round"/>', wealth: '<path d="M6.2 4h11.6l3.2 5-9 11-9-11zM3 9h18M9 9l3 11M15 9l-3 11" stroke-linejoin="round"/>',
   vision: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.8"/>'
 };
-const nav = () => `<nav class="nav" aria-label="Principal">${TABS.map(([t, n]) => `<button type="button" class="${prefs.tab === t ? 'on' : ''}" data-tab="${t}"${prefs.tab === t ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">${ICONS[t]}</svg><span>${n}</span></button>`).join('')}</nav><button type="button" class="plus" data-do="quick" aria-label="Agregar movimiento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg></button>`;
-const spaces = () => (S.onHabits() ? '' : `<div class="space"><div class="switch n2" role="group" aria-label="Espacio">${([['personal', 'Personal'], ['shared', 'En pareja']] as const).map(([k, n]) => `<button type="button" class="${ctx.space === k ? 'on' : ''}" aria-pressed="${ctx.space === k}" data-do="space" data-id="${k}">${n}</button>`).join('')}</div></div>`);
+const nav = () => `<nav class="nav" aria-label="Principal">${TABS().map(([t, n]) => `<button type="button" class="${prefs.tab === t ? 'on' : ''}" data-tab="${t}"${prefs.tab === t ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">${ICONS[t]}</svg><span>${n}</span></button>`).join('')}</nav><button type="button" class="plus" data-do="quick" aria-label="Agregar movimiento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg></button>`;
+const spaces = () => (S.onHabits() || prefs.tab === 'wealth' ? '' : `<div class="space"><div class="switch n2" role="group" aria-label="Espacio">${([['personal', 'Personal'], ['shared', 'En pareja']] as const).map(([k, n]) => `<button type="button" class="${ctx.space === k ? 'on' : ''}" aria-pressed="${ctx.space === k}" data-do="space" data-id="${k}">${n}</button>`).join('')}</div></div>`);
 function screen(): string {
   const t = prefs.tab;
   return t === 'money' ? S.moneyScreen() : t === 'planner' ? PS.planner(S.top('Planificador', false)) : t === 'wealth' ? S.wealth() : t === 'vision' ? S.vision() : t === 'settings' ? S.settings(pin.hasPin(), C.on ? C.me : null) : S.home();
@@ -235,6 +238,9 @@ const actions: Record<string, (id: string) => unknown> = {
   archive: (id) => { inTracker(() => commit('Hábito archivado o reactivado', () => { const h = now().habits!.find((x) => x.id === id)!; if (h.archived) { delete h.archived; h.days[M.today()] = h.days[Object.keys(h.days).sort().pop()!]; } else h.archived = M.today(); })); close(); redraw(); },
   remind: (id) => { const h = HS.st().habits!.find((x) => x.id === id)!, r = ctx.personal.reminders!.find((x) => x.id === id)!; return download(`${h.id}.ics`, H.calendarFile(h, r.time), 'text/calendar'); },
   'new-aim': () => open(() => AS.aimForm()), aim: (id) => open(() => AS.aimView(id)), 'edit-aim': (id) => open(() => AS.aimForm(id)), 'drop-aim': (id) => open(() => sure('¿Eliminar esta meta?', 'Se quita del tablero junto con su historial.', 'Eliminar', () => { now().aims = now().aims!.filter((a) => a.id !== id); })),
+  'new-wish': (c) => open(() => WS.form('', { category: c, collection: undefined })), 'new-plan': () => open(() => WS.form('', { year: String(Number(M.today().slice(0, 4)) + 1), status: 'Planificado', priority: Math.max(0, ...now().wishes!.map((w) => w.priority ?? 0)) + 1 })), wish: (id) => open(() => WS.view(id)), 'edit-wish': (id) => open(() => WS.form(id)), 'wish-fund': (id) => open(() => WS.fundForm(id)), 'wish-got': (id) => open(() => WS.gotForm(id)),
+  'wish-pic': (id) => choose('image/*', async (f) => { const image = await AS.shrink(f); commit('Imagen guardada', () => { WS.find(id).image = image; }); redraw(); toast('Imagen guardada'); }), 'wish-nopic': (id) => { commit('Imagen quitada', () => { delete WS.find(id).image; }); redraw(); toast('Imagen quitada'); },
+  'drop-wish': (id) => open(() => sure('¿Eliminarla?', 'Se quita de tus adquisiciones y se libera el dinero apartado. Tus activos y movimientos no cambian.', 'Eliminar', () => W.remove(now(), WS.find(id)))),
   reserve: (id) => open(() => F.reserveForm(id)), 'edit-life': () => open(() => F.lifeForm()), 'edit-business': () => open(() => F.businessForm()), 'new-period': () => open(() => ({ ...F.periodForm(), space: 'personal' })),
   entity: (id) => open(() => F.entityForm(id)), rate: () => open(() => F.rateForm()), 'new-decision': () => open(() => F.decisionForm(main())), 'go-entities': () => { prefs.sub.settings = 'more'; show('settings'); },
   'close-month': (m) => { commit(`Mes cerrado: ${m}`, () => R.close(now(), m, ctx.me)); redraw(); toast('Mes cerrado'); }, 'fix-close': (m) => open(() => RS.fixForm(m)), print: (m) => print(m),
@@ -246,7 +252,9 @@ const actions: Record<string, (id: string) => unknown> = {
   pin: () => go('newpin'), lock: () => { pin.lock(); go('pin'); },
   restart: () => open(() => sure(now().example ? '¿Salir del ejemplo?' : '¿Borrar este dispositivo?', now().example ? 'Se quitan los registros inventados.' : 'Se borra todo lo guardado aquí. Sin una copia no se puede recuperar.', now().example ? 'Salir' : 'Borrar', () => { throw { wipe: true }; }))
 };
-function show(tab: string) { prefs.tab = tab; S.view.find = ''; store.savePrefs(); render(); window.scrollTo(0, 0); }
+function show(tab: string) {
+  if (tab === 'wealth') { if (!rich()) tab = 'home'; else if (ours()) { ctx.space = 'personal'; prefs.scope = M.main(ctx.personal).id; refresh(); } }
+  prefs.tab = tab; S.view.find = ''; store.savePrefs(); render(); window.scrollTo(0, 0); }
 
 async function press(key: string) {
   if (busy) return;
@@ -371,7 +379,7 @@ if (C.on) {
     render();
   } }).catch(() => { document.querySelector('.lock')?.insertAdjacentHTML('beforeend', '<p class="err-msg">No se pudo cargar. Recarga la página.</p>'); });
 } else {
-  if (!TABS.some(([t]) => t === prefs.tab) && prefs.tab !== 'settings') prefs.tab = 'home';
+  if (!TABS().some(([t]) => t === prefs.tab) && prefs.tab !== 'settings') prefs.tab = 'home';
   try {
     const saved = store.load();
     if (saved) { adopt({ personal: saved, shared: store.load('shared') ?? M.blank('shared') }); gate = pin.hasPin() && !pin.isOpen() ? 'pin' : 'open'; }
