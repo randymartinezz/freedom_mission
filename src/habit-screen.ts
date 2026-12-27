@@ -59,13 +59,6 @@ function monthView(list: H.Habit[]): string {
   return `${daybar('month', monthName(m), m < M.today().slice(0, 7))}<div class="row-end"><label class="sr" for="hpick">Hábito</label><select id="hpick" data-habit-pick><option value="">Todos los hábitos</option>${list.map((h) => `<option value="${h.id}"${h.id === hv.habit ? ' selected' : ''}>${esc(h.name)}</option>`).join('')}</select></div>
     <div class="card cal">${L.map((x) => `<b>${x}</b>`).join('')}${'<span></span>'.repeat(pad)}${Array.from({ length: n }, (_, i) => { const d = `${m}-${String(i + 1).padStart(2, '0')}`, [c, a, b] = mark(use, d); return `<button type="button" class="${d === M.today() ? 'now' : ''}" data-day-go="${d}" aria-label="${day(d)}: ${b}"${d > M.today() ? ' disabled' : ''}><small>${i + 1}</small><i class="hc ${c}">${d > M.today() && c === 'pending' ? '' : a}</i></button>`; }).join('')}</div>${legend()}`;
 }
-/** The running period, or the quarter when none covers today. */
-function span(): { start: string; end: string } {
-  const t = M.today(), c = ctx.personal.challenges.find((x) => x.start <= t && x.end >= t && (+new Date(x.end) - +new Date(x.start)) / 864e5 < 200);
-  if (c) return c;
-  const q = Math.floor((+t.slice(5, 7) - 1) / 3) * 3 + 1, m = (n: number) => `${t.slice(0, 4)}-${String(n).padStart(2, '0')}`;
-  return { start: m(q) + '-01', end: M.monthEnd(m(q + 2)) };
-}
 const DOT: Record<H.Dot, string> = { done: 'Completado', part: 'Parcial', miss: 'Sin cumplir', pending: 'Pendiente', future: 'Por venir', rest: 'Descanso', before: 'Antes de empezar' };
 /** What really happened that day, habit by habit. */
 function dayPanel(list: H.Habit[], d: string): string {
@@ -74,12 +67,12 @@ function dayPanel(list: H.Habit[], d: string): string {
     ${on.length ? `<ul>${on.map((h) => `<li><span>${esc(h.name)}</span><span class="mg-who">${who().map((w) => { const ok = H.did(st(), h.id, d, w); return `<span class="${ok ? 'ok' : ''}">${two ? H.WHO[w] + ': ' : ''}${ok ? '✓ ' : ''}${say(ok)}</span>`; }).join('')}</span></li>`).join('')}</ul>` : `<p>${k === 'before' ? 'Todavía no había hábitos.' : 'Ningún hábito tocaba este día.'}</p>`}</div>`;
 }
 function mapView(list: H.Habit[]): string {
-  const { start, end } = span(), t = M.today(), all: { d: string; k: H.Dot }[] = [];
+  const m = hv.month, start = m + '-01', end = M.monthEnd(m), t = M.today(), all: { d: string; k: H.Dot }[] = [];
   for (let d = start; d <= end; d = M.addDays(d, 1)) all.push({ d, k: H.dot(st(), list, who(), d) });
   const n = (...k: H.Dot[]) => all.filter((x) => k.includes(x.k)).length, cell = (label: string, v: string | number) => `<div><span class="kicker">${label}</span><span class="v">${v}</span></div>`, open = hv.pick >= start && hv.pick <= end ? hv.pick : '';
-  return `<div class="card card-lg" id="missionmap"><div class="row-between"><span class="kicker">${all.length} días</span>${btn('new-period', `${day(start)} al ${day(end)}`, '', 'text')}</div>
-    <div class="mg-grid" role="group" aria-label="Días de la misión">${all.map(({ d, k }) => `<button type="button" class="mg-day ${k}${d === t ? ' today' : ''}${d === open ? ' picked' : ''}" data-day-open="${d}" aria-pressed="${d === open}" aria-label="${esc(longDay(d))}: ${DOT[k]}${d === t ? ', hoy' : ''}"></button>`).join('')}</div>
-    <div class="mg-legend">${(['done', 'part', 'miss', 'rest', 'future'] as H.Dot[]).map((k) => `<span><i class="mg-day ${k}"></i>${k === 'future' ? 'Pendiente o por venir' : DOT[k]}</span>`).join('')}</div>${open ? dayPanel(list, open) : ''}
+  return `<div class="card card-lg" id="missionmap">${daybar('month', monthName(m), m < t.slice(0, 7))}
+    <div class="mg-grid" role="group" aria-label="Días de ${monthName(m)}">${all.map(({ d, k }) => `<button type="button" class="mg-day ${k}${d === t ? ' today' : ''}${d === open ? ' picked' : ''}" data-day-open="${d}" aria-pressed="${d === open}" aria-label="${esc(longDay(d))}: ${DOT[k]}${d === t ? ', hoy' : ''}"></button>`).join('')}</div>
+    <div class="mg-legend">${[['done', 'Completado'], ['today', 'Hoy'], ['miss', 'Sin cumplir'], ['rest', 'Parcial o descanso'], ['future', 'Por venir']].map(([k, label]) => `<span><i class="mg-day ${k}"></i>${label}</span>`).join('')}</div>${open ? dayPanel(list, open) : ''}
     <div class="mm-sum">${cell('Cumplidos', `${n('done')}<span class="faint"> / ${n('done', 'part', 'miss', 'pending', 'future')}</span>`)}${cell('Parciales', n('part'))}${cell('Sin cumplir', n('miss'))}</div></div>`;
 }
 function stats(list: H.Habit[], all: H.Habit[]): string {
