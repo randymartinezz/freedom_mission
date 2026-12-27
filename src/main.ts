@@ -221,13 +221,13 @@ const later = (title: string, button: string, form: Omit<Form, 'title' | 'button
 const ASKED: Record<string, string> = { get_financial_overview: 'Resumen financiero', get_income_by_source: 'Ingresos por fuente', get_expense_breakdown: 'Gastos por categoría', get_budget_performance: 'Presupuesto', get_cash_flow_forecast: 'Proyección de efectivo', get_liquidity_status: 'Liquidez', get_net_worth_history: 'Historial de patrimonio', get_outstanding_obligations: 'Obligaciones', get_accounts_receivable: 'Por cobrar', get_financial_goals: 'Metas de dinero', get_vision_goals: 'Tablero de visión', get_habit_performance: 'Hábitos personales', get_shared_habit_performance: 'Hábitos en pareja', get_weekly_review_data: 'Revisión semanal', get_monthly_review_data: 'Revisión mensual' };
 const actions: Record<string, (id: string) => unknown> = {
   ...A.actions, close, open: () => go('open'),
-  space: (w) => { if (w === ctx.space) return; ctx.space = w as Space; prefs.scope = M.main(now()).id; S.view.find = ''; HS.hv.habit = ''; HS.hv.day = M.today(); refresh(); render(); window.scrollTo(0, 0); },
+  space: (w) => { if (w === ctx.space) return; ctx.space = w as Space; prefs.scope = M.main(now()).id; S.view.find = ''; HS.hv.habit = HS.hv.pick = ''; HS.hv.day = M.today(); refresh(); render(); window.scrollTo(0, 0); },
   assistant: async () => {
     const on = await C.connected(), l = on ? await C.visits() : [];
     open(() => ({ title: 'ChatGPT', button: 'Quitar permiso', fields: () => [{ n: 'x', label: on ? 'Tiene permiso para leer tu espacio personal y lo que tienen en pareja. No puede cambiar nada.' : 'No está conectado. La conexión se inicia desde ChatGPT y aquí decides si la permites.', t: 'note' }],
       ...(on ? { later: async () => { await C.revoke(); return 'Permiso quitado'; }, extra: () => `<div class="more"><span class="label">Últimas consultas</span>${rows(l.filter((v) => v.tool !== 'hello').map((v) => ({ title: ASKED[v.tool] ?? v.tool, sub: new Date(v.at).toLocaleString('es-DO', { dateStyle: 'medium', timeStyle: 'short', timeZone: M.zone() }) })), 'Todavía ninguna.')}</div>` } : {}) }));
   },
-  'day-now': () => { HS.hv.day = M.today(); redraw(); },
+  'map-open': (d) => { HS.hv.day = d; redraw(); window.scrollTo(0, 0); }, 'day-now': () => { HS.hv.day = M.today(); redraw(); },
   resend: () => flush(), leave: () => leave(),
   password: () => later('Cambiar contraseña', 'Guardar', { fields: () => [{ n: 'new', label: 'Contraseña nueva', t: 'password' }, { n: 'again', label: 'Repítela', t: 'password' }], later: async (v) => { if (v.new !== v.again) throw new Error('Las contraseñas no coinciden.'); await C.setPassword(v.new ?? ''); return 'Contraseña cambiada'; } }),
   factor: async () => { const f = await C.newFactor(); later('Segundo factor', 'Activar', { fields: () => [{ n: 'x', label: `Agrega esta clave a tu app de autenticación y escribe el código que te dé: ${f.secret}`, t: 'note' }, { n: 'code', label: 'Código', t: 'number' }], extra: () => `<div class="more"><div><a class="mini" href="${esc(f.uri)}">Abrir autenticador</a></div></div>`, later: async (v) => { await C.code(f.id, (v.code ?? '').trim()); return 'Segundo factor activado'; } }); },
@@ -298,7 +298,7 @@ async function press(key: string) {
 /* ---------------------------------------------------------------- events */
 
 document.addEventListener('click', (e) => {
-  const hit = (e.target as Element).closest<HTMLElement>('[data-key],[data-tab],[data-sub],[data-go],[data-month],[data-plan],[data-track],[data-review],[data-day-open],[data-seg],[data-day],[data-pic],[data-nopic],[data-do]');
+  const hit = (e.target as Element).closest<HTMLElement>('[data-key],[data-tab],[data-sub],[data-go],[data-month],[data-plan],[data-track],[data-review],[data-day-open],[data-day-go],[data-seg],[data-day],[data-pic],[data-nopic],[data-do]');
   if (!hit) return;
   const d = hit.dataset;
   if (d.key) { if (e.target instanceof HTMLInputElement) return; navigator.vibrate?.(10); return void press(d.key); }
@@ -314,7 +314,8 @@ document.addEventListener('click', (e) => {
   if (d.plan) { PS.pv.month = M.addMonths(PS.pv.month, Number(d.plan)); return redraw(); }
   if (d.review) { RS.rv.month = M.addMonths(RS.rv.month, Number(d.review)); return redraw(); }
   if (d.track) { const [k, n] = d.track.split(':'); if (k === 'month') HS.hv.month = M.addMonths(HS.hv.month, Number(n)); else { const x = M.addDays(HS.hv.day, Number(n) * (k === 'week' ? 7 : 1)); HS.hv.day = x > M.today() ? M.today() : x; } return redraw(); }
-  if (d.dayOpen) { HS.hv.day = d.dayOpen; redraw(); window.scrollTo(0, 0); return; }
+  if (d.dayOpen) { HS.hv.pick = HS.hv.pick === d.dayOpen ? '' : d.dayOpen; return redraw(); }
+  if (d.dayGo) { HS.hv.day = d.dayGo; redraw(); window.scrollTo(0, 0); return; }
   if (d.month) { S.view.month = M.addMonths(S.view.month, Number(d.month)); return redraw(); }
   if (d.seg) { ui.v[d.seg] = d.v!; ui.error = ''; return drawSheet(`[data-seg="${d.seg}"][data-v="${d.v}"]`); }
   if (d.day) { const v = ui.v[d.day] ?? ''; ui.v[d.day] = v.includes(d.v!) ? v.replace(d.v!, '') : v + d.v; return drawSheet(`[data-day="${d.day}"][data-v="${d.v}"]`); }

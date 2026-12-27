@@ -104,7 +104,7 @@ button, .mini { transition: transform .18s var(--ease), background-color .18s; }
 /* ==== native feel: system type in sentence case, grouped lists, switches ==== */
 :root { --round: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, sans-serif; --green: #30d158; --up: #4cd97b; }
 .app { font-size: 16px; letter-spacing: -.01em; }
-.app .label, .app .kicker, .app .pill, .app .std-name, .app .std-done, .app .brand-title:not(.has-logo), .app .road-marks span, .app .mm-legend, .app .stat-foot .kicker {
+.app .label, .app .kicker, .app .pill, .app .std-name, .app .std-done, .app .brand-title:not(.has-logo), .app .road-marks span, .app .mg-legend, .app .stat-foot .kicker {
   text-transform: none; letter-spacing: -.005em;
 }
 .app .label { font-size: 13.5px; font-weight: 500; color: var(--text-2); }
@@ -300,9 +300,6 @@ button.tile { text-align: left; }
 /* nothing on screen can be selected, except what is being typed */
 * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } input, textarea { -webkit-user-select: text; user-select: text; }
 .maphead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 18px; } .maphead h2 { white-space: nowrap; font-size: 18px; font-weight: 700; letter-spacing: -.018em; margin: 0; } .maphead .subs { margin: 0; padding: 0; gap: 5px; overflow: visible; } .maphead .subs button { padding: 7px 10px; min-height: 34px; font-size: 13px; }
-#missionmap .mm-grid { margin-top: 16px; } #missionmap .mm-dot { padding: 0; } .mm-grid button.mm-dot { position: relative; } .mm-grid button.mm-dot::before { content: ''; position: absolute; inset: -9px -7px; }
-.mm-dot.part { background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); border: 1.5px solid var(--accent); } .mm-dot.rest { background: var(--recovery); border: 0; } .mm-dot.pending { background: none; border: 1.5px solid #fff; } .mm-dot.miss { background: none; border: 1.5px solid rgba(255, 255, 255, .42); } .mm-dot.future { background: rgba(255, 255, 255, .13); border: 0; } .mm-dot.before { background: none; border: 1px dotted rgba(255, 255, 255, .22); }
-#missionmap .mm-legend { flex-wrap: wrap; gap: 8px 14px; } #missionmap .mm-legend .mm-dot { width: 9px; height: 9px; flex: none; margin: 0; box-shadow: none; }
 #missionmap .text { font-size: 13px; } .goalbar { display: grid; gap: 9px; margin: 4px 0 12px; }
 
 /* still: a touch changes what it must and nothing else moves */
@@ -329,3 +326,16 @@ button.tile { text-align: left; }
 .app .homehead .brand-logo { height: 44px; } .habits { padding-top: 6px !important; } .habits .std-desc { margin-top: 1px; line-height: 1.25; } .habits .std-name { line-height: 1.25; } .discipline { margin-bottom: 6px; }
 .discipline h2 { white-space: nowrap; font-size: clamp(16px, 5.1vw, 20px); }
 .welcome { justify-content: center; } .welcome .lock-brand { margin: 0; padding: 0; } .welcome .brand-logo { height: auto; width: min(300px, 74vw); } .app .welcome .lock-brand p { font-size: 13px; }
+
+/* Mission map: the timeline of the Mvrtin Grow client portal (client/client.css), scaled down.
+   Same cell shape, border, translucency and tones; the state is in the fill. */
+.mg-grid { max-width: 420px; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px 5px; margin: 14px 0 0; }
+.mg-day { position: relative; display: block; width: 100%; min-width: 0; min-height: 0; aspect-ratio: 2 / 3; margin: 0; padding: 0; border-radius: 5px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .03); }
+.mg-grid .mg-day::after { content: ''; position: absolute; inset: -4px -3.5px; }
+.mg-day.done { background: #9fe6b4; border-color: #9fe6b4; } .mg-day.part { background: #f5bf59; border-color: #f5bf59; } .mg-day.miss { background: rgba(255, 99, 99, .5); border-color: rgba(255, 99, 99, .62); } .mg-day.rest { background: rgba(255, 255, 255, .2); border-color: rgba(255, 255, 255, .24); } .mg-day.before { opacity: .45; }
+.mg-day.today { box-shadow: 0 0 0 2px rgba(255, 255, 255, .25); } .mg-day.picked { border-color: #fff; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .9); }
+.mg-legend { display: flex; flex-wrap: wrap; gap: 7px 13px; margin-top: 14px; font-size: 11.5px; color: var(--text-3); } .mg-legend span { display: inline-flex; align-items: center; gap: 6px; } .mg-legend .mg-day { flex: none; width: 8px; border-radius: 2.5px; }
+.mg-panel { margin-top: 14px; padding: 13px 14px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, .13); background: rgba(255, 255, 255, .045); } .mg-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; } .mg-head b { display: block; font-size: 15px; font-weight: 600; letter-spacing: -.015em; } .mg-head .text { font-size: 12.5px; min-height: 30px; } .mg-panel p { margin: 8px 0 0; font-size: 13px; color: var(--text-3); }
+.mg-pill { flex: none; padding: 3px 9px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .3); font-size: 11.5px; font-weight: 600; color: var(--text-2); } .mg-pill.done { background: rgba(110, 209, 140, .16); color: #9fe6b4; border-color: rgba(110, 209, 140, .4); } .mg-pill.part { background: rgba(245, 191, 89, .16); color: #f3cf8a; border-color: rgba(245, 191, 89, .4); } .mg-pill.miss { background: rgba(255, 99, 99, .16); color: #ffb3b3; border-color: rgba(255, 99, 99, .4); } .mg-pill.future, .mg-pill.pending, .mg-pill.before { border-style: dashed; }
+.mg-panel ul { list-style: none; display: grid; gap: 9px; margin: 10px 0 0; padding: 0; } .mg-panel li { display: flex; justify-content: space-between; gap: 10px; padding-left: 11px; border-left: 2px solid rgba(255, 255, 255, .32); font-size: 14px; } .mg-who { flex: none; white-space: nowrap; display: grid; text-align: right; font-size: 12.5px; color: var(--text-3); } .mg-who .ok { color: #9fe6b4; }
+#missionmap .text { font-size: 13px; } #missionmap .mm-sum { margin-top: 16px; padding-top: 13px; }
