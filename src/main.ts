@@ -379,6 +379,8 @@ window.addEventListener('storage', (e) => {
   if (C.on || !w || !ctx.personal) return;
   try { const next = store.load(w); if (next) { adopt({ [w]: next }); if (gate === 'open' && !ui.form) redraw(); } } catch { /* keep this one */ }
 });
+// Safari ignores the page's own setting for a pinch
+for (const k of ['gesturestart', 'gesturechange']) document.addEventListener(k, (e) => e.preventDefault(), { passive: false });
 window.addEventListener('online', () => void flush());
 window.addEventListener('beforeunload', (e) => { if (waiting.size) e.preventDefault(); });
 
