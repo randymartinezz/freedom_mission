@@ -11,7 +11,7 @@ const nowDate = () => { const [y, m, d] = zoned().split('-').map(Number); return
 
 const BRAND = { name: 'FREEDOM MISSION', line: 'Construye tu vida.', logo: IMG.freedommission };
 
-let MONEY, POSITION, ROADMAP, GOALS, PROTECT, BUSINESSES, VISION, STANDARD;
+let MONEY, POSITION, GOALS, PROTECT, BUSINESSES, VISION, STANDARD;
 /** @type {{days: any, challenge: any}} */
 let record = { days: {}, challenge: null };
 let onDay = () => {};
@@ -21,7 +21,6 @@ let onDay = () => {};
 export function load(board, goals, money, days, challenge, save) {
   MONEY = money;
   POSITION = board.position.map((p) => ({ ...p, value: MONEY[p.metric], from: p.kind === 'down' ? money.debtBaseline : p.from }));
-  ROADMAP = board.roadmap;
   GOALS = goals;
   PROTECT = board.protect;
   BUSINESSES = board.businesses;
@@ -151,73 +150,48 @@ function photo(image, alt, opts) {
    5. SCREENS
    ====================================================================== */
 
-// Equal spacing between milestones, so the bar reads instantly instead of
-// being technically proportional and visually useless at the low end.
-function levelProgress(v, levels) {
-  if (v === null || v === undefined || !levels.length) return 0;
-  var prev = 0;
-  for (var i = 0; i < levels.length; i++) {
-    if (v < levels[i]) {
-      if (levels[i] <= prev) return i / levels.length; // below the first rung
-      return (i + clamp01((v - prev) / (levels[i] - prev))) / levels.length;
-    }
-    prev = levels[i];
-  }
-  return 1;
+/* A picture on the wall; one tap opens its card. */
+function pinned(act, id, image, name, line, ratio) {
+  return '<button type="button" class="pin" data-do="' + act + '" data-id="' + esc(id) + '">' +
+    photo(image, name, { className: 'pane', dim: true }) +
+    '<span class="cap"><span class="t">' + esc(name) + '</span>' +
+    (line ? '<span class="s">' + line + '</span>' : '') + (ratio === null ? '' : bar(ratio, true)) + '</span></button>';
 }
-
-/* The roadmap and the goal cards; the Wealth screen arranges them. */
-function wealthParts(skip = []) {
-  var nw = num(MONEY.netWorth);
-  var p = levelProgress(nw, ROADMAP);
-
-  var dots = ROADMAP.map(function (l, i) {
-    return '<b class="' + (nw >= l ? 'on' : '') + '" style="left:' +
-      ((i + 1) / ROADMAP.length * 100) + '%"></b>';
+function goalWall(skip) {
+  return GOALS.filter(function (g) { return !skip.includes(g.id); }).map(function (g) {
+    return pinned('goal-view', g.id, g.image, g.name, money(g.price), null);
   }).join('');
-
-  var marks = ROADMAP.map(function (l) {
-    return '<span class="' + (nw >= l ? 'on' : '') + '">' + money(l, true) + '</span>';
-  }).join('');
-
-  var roadmap =
-    '<div class="card card-lg">' +
-    '<div class="road"><i style="width:' + (p * 100) + '%"></i>' + dots + '</div>' +
-    '<div class="road-marks">' + marks + '</div></div>';
-
-  var cards = GOALS.filter(function (g) { return !skip.includes(g.id); }).map(function (g) {
-    return '<div>' +
-      (g.label
-        ? '<div class="kicker" style="margin:0 0 10px 4px">' + esc(g.label) + '</div>'
-        : '') +
-      '<div class="goal">' +
-      '<div class="goal-top"><span class="pill">' + esc(g.status) + '</span></div>' +
-      photo(g.image, g.name, {
-        className: 'goal-media',
-        dim: true,
-        children:
-          '<div class="goal-over">' +
-          '<div style="font-size:21px;font-weight:500;letter-spacing:-0.025em">' +
-          esc(g.name) + '</div>' +
-          '<div class="kicker" style="margin-top:9px">Meta ' + money(g.price) +
-          (g.priceNote ? ' ' + esc(g.priceNote) : '') + '</div>' +
-          '</div>'
-      }) +
-      '<div class="goal-body">' +
-      (g.purpose
-        ? '<p class="muted" style="margin:0 0 16px;font-size:13.5px;line-height:1.45">' +
-          esc(g.purpose) + '</p>'
-        : '') +
-      '<div class="label" style="margin-bottom:14px">Requisitos para desbloquear</div>' +
-      '<ul class="unlock">' + g.unlock.map(function (u) {
-        return '<li class="' + (u.met ? 'met' : '') + '"><i class="dot"></i><span>' + esc(u.text) +
-          (u.met ? '<span class="sr"> (cumplido)</span>' : '') + '</span></li>';
-      }).join('') + '</ul>' + (g.foot || '') + '</div></div></div>';
-  }).join('');
-
-  return { roadmap: roadmap, cards: cards };
 }
-
+function goalCard(id) {
+  var g = GOALS.find(function (x) { return x.id === id; });
+  return '<div>' +
+    (g.label
+      ? '<div class="kicker" style="margin:0 0 10px 4px">' + esc(g.label) + '</div>'
+      : '') +
+    '<div class="goal">' +
+    '<div class="goal-top"><span class="pill">' + esc(g.status) + '</span></div>' +
+    photo(g.image, g.name, {
+      className: 'goal-media',
+      dim: true,
+      children:
+        '<div class="goal-over">' +
+        '<div style="font-size:21px;font-weight:500;letter-spacing:-0.025em">' +
+        esc(g.name) + '</div>' +
+        '<div class="kicker" style="margin-top:9px">Meta ' + money(g.price) +
+        (g.priceNote ? ' ' + esc(g.priceNote) : '') + '</div>' +
+        '</div>'
+    }) +
+    '<div class="goal-body">' +
+    (g.purpose
+      ? '<p class="muted" style="margin:0 0 16px;font-size:13.5px;line-height:1.45">' +
+        esc(g.purpose) + '</p>'
+      : '') +
+    '<div class="label" style="margin-bottom:14px">Requisitos para desbloquear</div>' +
+    '<ul class="unlock">' + g.unlock.map(function (u) {
+      return '<li class="' + (u.met ? 'met' : '') + '"><i class="dot"></i><span>' + esc(u.text) +
+        (u.met ? '<span class="sr"> (cumplido)</span>' : '') + '</span></li>';
+    }).join('') + '</ul>' + (g.foot || '') + '</div></div></div>';
+}
 
 function visionValue(g, v) {
   if (g.kind === 'money') return money(v); // money() already renders null as $—
@@ -258,48 +232,56 @@ function visionProgress(g) {
   return clamp01(g.current / g.target);
 }
 
+function headline(g) {
+  return g.kind === 'status' ? esc(g.goal) : visionValue(g, g.target) + (g.suffix ? ' ' + esc(g.suffix) : '');
+}
+function lifeCard(i) {
+  var g = VISION[i];
+  var st = visionStatus(g);
+  var p = visionProgress(g);
+  var tone = st === 'completed' ? 'done' : st === 'in_progress' ? 'on' : '';
+
+  var text = g.kind === 'status'
+    ? esc(g.goal)
+    : visionValue(g, g.target) +
+      (g.suffix ? ' <span class="faint" style="font-size:14px;letter-spacing:0">' +
+        esc(g.suffix) + '</span>' : '');
+
+  var reading = g.reading
+    ? '<div class="reading">' +
+      '<div class="label">Leyendo ahora</div>' +
+      '<div class="r-title">' + esc(g.reading.title) + '</div>' +
+      '<div class="kicker">' + esc(g.reading.status) + '</div></div>'
+    : '';
+
+  var body = g.kind === 'status'
+    ? ''
+    : '<div class="divided">' +
+      kv('Actual', visionValue(g, g.current)) +
+      kv('Meta', visionValue(g, g.target)) +
+      '</div>' +
+      (p === null ? '' : '<div style="margin-top:16px">' + bar(p, true) + '</div>') +
+      reading;
+
+  return '<div class="goal">' +
+    '<div class="goal-top"><span class="pill ' + tone + '">' +
+    VISION_STATUS[st] + '</span></div>' +
+    photo(g.image, g.name, {
+      className: 'goal-media life',
+      dim: true,   // same locked treatment as the Wealth goal cards
+      children:
+        '<div class="goal-over">' +
+        '<div class="kicker" style="margin-bottom:8px">' + esc(g.name) + '</div>' +
+        '<div style="font-size:21px;font-weight:500;letter-spacing:-0.025em;' +
+        'line-height:1.2">' + text + '</div></div>'
+    }) +
+    (body ? '<div class="goal-body">' + body + '</div>' : '') +
+    '</div>';
+}
+
 function screenLife() {
-  var cards = VISION.map(function (g) {
-    var st = visionStatus(g);
-    var p = visionProgress(g);
-    var tone = st === 'completed' ? 'done' : st === 'in_progress' ? 'on' : '';
-
-    var headline = g.kind === 'status'
-      ? esc(g.goal)
-      : visionValue(g, g.target) +
-        (g.suffix ? ' <span class="faint" style="font-size:14px;letter-spacing:0">' +
-          esc(g.suffix) + '</span>' : '');
-
-    var reading = g.reading
-      ? '<div class="reading">' +
-        '<div class="label">Leyendo ahora</div>' +
-        '<div class="r-title">' + esc(g.reading.title) + '</div>' +
-        '<div class="kicker">' + esc(g.reading.status) + '</div></div>'
-      : '';
-
-    var body = g.kind === 'status'
-      ? ''
-      : '<div class="divided">' +
-        kv('Actual', visionValue(g, g.current)) +
-        kv('Meta', visionValue(g, g.target)) +
-        '</div>' +
-        (p === null ? '' : '<div style="margin-top:16px">' + bar(p, true) + '</div>') +
-        reading;
-
-    return '<div class="goal">' +
-      '<div class="goal-top"><span class="pill ' + tone + '">' +
-      VISION_STATUS[st] + '</span></div>' +
-      photo(g.image, g.name, {
-        className: 'goal-media life',
-        dim: true,   // same locked treatment as the Wealth goal cards
-        children:
-          '<div class="goal-over">' +
-          '<div class="kicker" style="margin-bottom:8px">' + esc(g.name) + '</div>' +
-          '<div style="font-size:21px;font-weight:500;letter-spacing:-0.025em;' +
-          'line-height:1.2">' + headline + '</div></div>'
-      }) +
-      (body ? '<div class="goal-body">' + body + '</div>' : '') +
-      '</div>';
+  var cards = VISION.map(function (g, i) {
+    return pinned('life-view', String(i), g.image, g.name, headline(g), visionProgress(g));
   }).join('');
 
   var total = PROTECT.reduce(function (s, p) { return s + p.monthly; }, 0);
@@ -318,7 +300,7 @@ function screenLife() {
   return '<div class="scroll">' +
     '<header class="screen-head"><h1 class="screen-title">Vida</h1>' +
     '<div class="brand-sub"><span class="kicker">Visión a 12 meses</span></div></header>' +
-    '<div class="stack">' + cards + '</div>' +
+    '<div class="wall">' + cards + '</div>' +
     section('Proteger') + protect +
     '</div>';
 }
@@ -423,4 +405,4 @@ const OWN = {
 };
 export const own = (x) => (Object.hasOwn(OWN, x) ? OWN[x] : x);
 
-export { brandMark, screenBusiness, screenLife, wealthParts };
+export { brandMark, goalCard, goalWall, lifeCard, screenBusiness, screenLife };

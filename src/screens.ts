@@ -8,7 +8,7 @@ import * as AS from './aim-screen.ts';
 import * as HS from './habit-screen.ts';
 import * as RS from './review-screen.ts';
 import * as WS from './wish-screen.ts';
-import { plus, btn, cash, day, esc, head, line, meter, monthName, rows, tabs, tile, type Row } from './ui.ts';
+import { plus, btn, cash, day, esc, head, line, meter, monthName, rows, tabs, tile, type Form, type Row } from './ui.ts';
 import { ctx, now, ours, rich } from './ctx.ts';
 import { greeting, workspace } from './workspace.ts';
 import { prefs } from './store.ts';
@@ -145,8 +145,8 @@ export function vision(): string {
   const bar = `${top('Visión')}${list.length > 1 ? tabs('vision', t, list) : ''}`;
   if (t === 'life' || t === 'business') return (t === 'life' ? V.screenLife() : V.screenBusiness()).replace('<div class="scroll">', `<div class="scroll">${bar}<div class="row-end">${btn(t === 'life' ? 'edit-life' : 'edit-business', 'Actualizar avance')}</div>`);
   if (t !== 'buy') return `<div class="scroll">${bar}${AS.board()}</div>`;
-  const cards = V.wealthParts(ctx.personal.wishes!.map((w) => w.goal).filter(Boolean)).cards;
-  return `<div class="scroll">${bar}${WS.nextUp()}${WS.dream()}${cards ? head('Otras metas de compra') + `<div class="stack goals">${cards}</div>` : ''}</div>`;
+  const cards = V.goalWall(ctx.personal.wishes!.map((w) => w.goal).filter(Boolean));
+  return `<div class="scroll">${bar}${WS.nextUp()}${WS.dream()}${cards ? head('Otras metas de compra') + `<div class="wall">${cards}</div>` : ''}</div>`;
 }
 
 /* ---------------------------------------------------------------- informes y ajustes */
@@ -161,3 +161,7 @@ export function settings(pin: boolean, me: { name: string; role: string } | null
       + head('Historial de cambios') + rows([...s().log].reverse().slice(0, 25).map((l) => ({ title: l.what, sub: `${new Date(l.at).toLocaleString('es-DO', { dateStyle: 'medium', timeStyle: 'short', timeZone: M.zone() })}${l.by ? ' · ' + (H.WHO[l.by as H.Slot] ?? '') : ''}` })), 'Sin cambios todavía.');
   return `<div class="scroll">${top('Informes')}${tabs('settings', t, [['week', 'Semana'], ['month', 'Mes'], ['more', 'Más'], ['data', 'Ajustes']])}${body}</div>`;
 }
+
+/** A pinned picture, opened: the whole card with its numbers. */
+export const goalView = (id: string): Form => ({ title: V.own(ctx.personal.goals.find((g) => g.id === id)?.name ?? 'Meta'), values: {}, fields: () => [], extra: () => `<div class="more">${V.goalCard(id)}</div>` });
+export const lifeView = (i: string): Form => ({ title: 'Vida', values: {}, fields: () => [], extra: () => `<div class="more">${V.lifeCard(Number(i))}</div>` });

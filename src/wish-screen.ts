@@ -13,25 +13,28 @@ const ICON: Record<string, string> = {
 };
 const when = (w: W.Wish) => (w.date ? day(w.date) : w.year ?? '');
 const no = (n: number) => String(n).padStart(2, '0');
-function media(w: W.Wish): string {
+function media(w: W.Wish, add = 'Añadir imagen'): string {
   return w.image ? `<img src="${esc(w.image)}" alt="${esc(w.name)}" loading="lazy">`
-    : `<div class="blankpic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[w.category] ?? ICON.Propiedades}</svg>${btn('wish-pic', 'Añadir imagen', w.id)}</div>`;
+    : `<div class="blankpic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[w.category] ?? ICON.Propiedades}</svg><button type="button" class="mini" data-do="wish-pic" data-id="${esc(w.id)}" aria-label="Añadir imagen de ${esc(w.name)}">${add}</button></div>`;
 }
-function card(w: W.Wish, big = false): string {
-  const f = W.fund(s(), w), plan = w.priority || when(w);
-  const foot = W.owned(w) ? `<span class="s">En tu patrimonio</span><span class="num-sm">${w.account && M.account(s(), w.account) ? cash(M.balances(s()).get(w.account)?.amt ?? 0, M.account(s(), w.account).cur) : ''}</span>`
-    : `<span class="s">${f.reserved ? cash(f.reserved) + ' apartados' : 'Nada apartado'}</span><span class="num-sm">${w.price ? cash(w.price) : 'Precio sin definir'}</span>`;
-  return `<article class="wish${big ? ' first' : ''}"><div class="pane">${media(w)}${big && w.priority ? `<span class="no" aria-label="Prioridad ${w.priority}">${no(w.priority)}</span>` : ''}</div>
-    <button type="button" class="in plainb" data-do="wish" data-id="${esc(w.id)}"><span class="row-between"><span class="s">${esc([w.category, when(w)].filter(Boolean).join(' · '))}</span><span class="s">${esc(w.status)}</span></span><span class="t">${esc(w.name)}</span>${w.specs ? `<span class="s">${esc(w.specs)}</span>` : ''}
-    ${!big && plan && !W.owned(w) ? `<span class="s">Es tu adquisición${w.priority ? ' ' + no(w.priority) : ''}${when(w) ? ' de ' + esc(when(w)) : ''}</span>` : ''}${f.part !== undefined && !W.owned(w) ? meter(f.part) : ''}<span class="row-between foot">${foot}</span></button></article>`;
+/** One of the next two: side by side, with the money. */
+function card(w: W.Wish): string {
+  const f = W.fund(s(), w);
+  return `<article class="wish first"><div class="pane">${media(w)}${w.priority ? `<span class="no" aria-label="Prioridad ${w.priority}">${no(w.priority)}</span>` : ''}</div>
+    <button type="button" class="in plainb" data-do="wish" data-id="${esc(w.id)}"><span class="t">${esc(w.name)}</span><span class="s">${esc([when(w), w.status].filter(Boolean).join(' · '))}</span>${f.part !== undefined ? meter(f.part) : ''}<span class="num-sm">${w.price ? cash(w.price) : 'Precio sin definir'}</span><span class="s">${f.reserved ? cash(f.reserved) + ' apartados' : 'Nada apartado'}</span></button></article>`;
 }
+/** A picture pinned to the wall. Everything else is one tap away. */
+function pin(w: W.Wish): string {
+  return `<article class="wish pin"><div class="pane">${media(w, '+')}</div><button type="button" class="cap" data-do="wish" data-id="${esc(w.id)}"><span class="t">${esc(w.name)}</span>${W.owned(w) ? '<span class="s">✓ Adquirido</span>' : when(w) ? `<span class="s">${esc(when(w))}</span>` : ''}</button></article>`;
+}
+const wall = (l: W.Wish[]) => `<div class="wall">${l.map(pin).join('')}</div>`;
 export function nextUp(): string {
   const l = W.next(s());
-  return head('Próximas adquisiciones', plus('new-plan', 'Agregar próxima adquisición')) + (l.length ? `<div class="wishes lead">${l.map((w) => card(w, true)).join('')}</div>` : '<p class="empty">Agrega lo que quieres comprar y su año. El avance sale de lo que apartes de verdad.</p>');
+  return head('Próximas adquisiciones', plus('new-plan', 'Agregar próxima adquisición')) + (l.length ? `<div class="wishes lead">${l.map(card).join('')}</div>` : '<p class="empty">Agrega lo que quieres comprar y su año. El avance sale de lo que apartes de verdad.</p>');
 }
 export function dream(): string {
   const got = s().wishes!.filter(W.owned);
-  return `${W.CATEGORIES.map((c) => { const l = W.collection(s(), c); return head(c, plus('new-wish', `Agregar en ${c}`, c)) + (l.length ? `<div class="wishes">${l.map((w) => card(w)).join('')}</div>` : '<p class="empty">Vacío por ahora.</p>'); }).join('')}${got.length ? head('Adquiridos') + `<div class="wishes">${got.map((w) => card(w)).join('')}</div>` : ''}`;
+  return `<h2 class="walltitle">Metas a largo plazo</h2>${W.CATEGORIES.map((c) => { const l = W.collection(s(), c); return head(c, plus('new-wish', `Agregar en ${c}`, c)) + (l.length ? wall(l) : '<p class="empty">Vacío por ahora.</p>'); }).join('')}${got.length ? head('Adquiridos') + wall(got) : ''}`;
 }
 export function view(id: string): Form {
   const w = find(id), f = W.fund(s(), w), g = w.goal ? s().goals.find((x) => x.id === w.goal) : undefined, line = (a: string, b: string) => `<div class="li"><div class="hit"><span class="l"><span class="t">${a}</span></span><span class="v">${esc(b)}</span></div></div>`;

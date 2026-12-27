@@ -8,9 +8,14 @@ const { es } = M, s = () => now(), pick = (l: readonly string[]): [string, strin
 const say = (a: A.Aim, v: number) => (a.kind === 'money' ? cash(v) : `${v.toLocaleString('es-DO')}${a.unit ? ' ' + a.unit : ''}`);
 const order = { Alta: 0, Media: 1, Baja: 2 };
 export const sorted = () => [...s().aims!].sort((a, b) => order[a.priority] - order[b.priority] || ((a.due ?? '9') < (b.due ?? '9') ? -1 : 1));
+function pin(a: A.Aim): string {
+  const x = A.state(s(), a), part = `${Math.round(x.progress * 100)}%`;
+  return `<button type="button" class="aim pin${a.image ? '' : ' bare'}" data-do="aim" data-id="${a.id}">${a.image ? `<img src="${esc(a.image)}" alt="" loading="lazy">` : `<b class="big">${part}</b>`}<span class="cap"><span class="t">${esc(a.title)}</span><span class="s">${x.label === 'En progreso' ? (a.image ? part : a.due ? a.due.slice(0, 4) : '') : esc(x.label)}</span>${meter(x.progress)}</span></button>`;
+}
+/** The wall: every goal at a glance, by category. */
 export function board(): string {
-  const l = sorted();
-  return `${head(ours() ? 'Tablero en pareja' : 'Mi tablero', plus('new-aim', 'Agregar meta'))}${l.length ? `<div class="aims">${l.map((a) => { const x = A.state(s(), a); return `<button type="button" class="aim${a.image ? '' : ' bare'}" data-do="aim" data-id="${a.id}">${a.image ? `<img src="${esc(a.image)}" alt="" loading="lazy">` : ''}<span class="in"><span class="s">${esc(a.category)}${a.due ? ' · ' + day(a.due) : ''}</span><span class="t">${esc(a.title)}</span><span class="row-between"><span class="s">${esc(say(a, x.value))} de ${esc(say(a, a.target))}</span><span class="s">${x.label === 'En progreso' ? Math.round(x.progress * 100) + '%' : x.label}</span></span>${meter(x.progress)}</span></button>`; }).join('')}</div>` : `<p class="empty">${ours() ? 'Agreguen viajes, su futura casa, ahorros o lo que quieran lograr juntos.' : 'Agrega lo que quieres lograr. Solo tú lo verás.'}</p>`}`;
+  const l = sorted(), kinds = [...new Set(l.map((a) => a.category))];
+  return `${head(ours() ? 'Tablero en pareja' : 'Mi tablero', plus('new-aim', 'Agregar meta'))}${l.length ? kinds.map((k) => `<h3 class="wallkind">${esc(k)}</h3><div class="wall">${l.filter((a) => a.category === k).map(pin).join('')}</div>`).join('') : `<p class="empty">${ours() ? 'Agreguen viajes, su futura casa, ahorros o lo que quieran lograr juntos.' : 'Agrega lo que quieres lograr. Solo tú lo verás.'}</p>`}`;
 }
 export function aimForm(id = ''): Form {
   const a = s().aims!.find((x) => x.id === id), money = (n?: number) => (n === undefined ? '' : plain(n) || '0');
