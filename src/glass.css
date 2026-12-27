@@ -1,17 +1,17 @@
 /* Glass, in the manner of iOS. Floating layers (bar, buttons, sheet, toast)
-   blur what passes beneath them. Cards rest on a still background, so they get
-   the tint and the lit edge without a blur, which keeps scrolling smooth. */
+   blur what passes beneath them. Boxes are clear glass over the patio: a light
+   blur, so one can still tell what is behind. */
 :root {
   --surface: rgba(255, 255, 255, .065);
   --surface-2: rgba(255, 255, 255, .12);
   --line: rgba(255, 255, 255, .1);
   --line-strong: rgba(255, 255, 255, .16);
-  --text-2: rgba(242, 241, 238, .76);
-  --text-3: rgba(242, 241, 238, .66);
-  --text-4: rgba(242, 241, 238, .58);
+  --text-2: rgba(244, 243, 240, .86);
+  --text-3: rgba(244, 243, 240, .77);
+  --text-4: rgba(244, 243, 240, .7);
   --r-md: 24px; --r-lg: 28px;
-  --glass: rgba(34, 34, 39, .7);
-  --edge: inset 0 1px 0 rgba(255, 255, 255, .26), inset 0 0 0 1px rgba(255, 255, 255, .09), inset 0 -1px 1px rgba(255, 255, 255, .05);
+  --glass: rgba(24, 23, 23, .56);
+  --edge: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 0 0 1px rgba(255, 255, 255, .13), inset 0 -1px 1px rgba(255, 255, 255, .07);
   --lift: 0 10px 34px rgba(0, 0, 0, .46);
   --w: calc(min(100vw, 430px) - 24px);
 }
@@ -19,19 +19,17 @@ html { background: #000; }
 body, .app { background: none; }
 .app { border: 0 !important; }
 body::before {
-  content: ''; position: fixed; z-index: -1; inset: -10vh 0;
-  background:
-    radial-gradient(75vmax 52vmax at 96% 4%, rgba(217, 45, 32, .36), transparent 66%),
-    radial-gradient(70vmax 60vmax at -12% 46%, rgba(108, 116, 148, .32), transparent 68%),
-    radial-gradient(80vmax 50vmax at 88% 102%, rgba(140, 34, 48, .3), transparent 66%),
-    #070709;
+  content: ''; position: fixed; z-index: -1; left: 0; right: 0; top: -4vh; height: 108vh; top: -4lvh; height: 108lvh;
+  background: linear-gradient(rgba(6, 6, 8, .52), rgba(6, 6, 8, .42) 26%, rgba(6, 6, 8, .44) 70%, rgba(6, 6, 8, .58)), url('./img/patio.webp') 50% 50% / cover no-repeat #0b0b0c;
 }
 
 /* ---- resting glass ---- */
 .card, .goal {
-  background: linear-gradient(158deg, rgba(255, 255, 255, .125), rgba(255, 255, 255, .045) 46%, rgba(255, 255, 255, .07));
-  border: 0; box-shadow: var(--edge), 0 6px 22px rgba(0, 0, 0, .2);
+  background: linear-gradient(158deg, rgba(255, 255, 255, .15), rgba(255, 255, 255, .03) 46%, rgba(255, 255, 255, .07)), rgba(16, 16, 19, .3);
+  border: 0; box-shadow: var(--edge), 0 10px 30px rgba(0, 0, 0, .28);
 }
+.card, .goal, .wish, .pin, .key, .alerts li, .find, .top .icon, .top select, .ws select, .scopeline select, .subs button:not(.on) { -webkit-backdrop-filter: blur(9px) saturate(135%); backdrop-filter: blur(9px) saturate(135%); }
+.card .subs button, .card .card, .sheet .card, .sheet .goal, .pin:has(img), .key.ghost { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .goal { border-radius: var(--r-lg); }
 .bar, .road { background: rgba(255, 255, 255, .15); }
 .alerts li { background: linear-gradient(158deg, rgba(235, 62, 48, .34), rgba(217, 45, 32, .18)); border-radius: 18px; box-shadow: var(--edge); }
@@ -70,16 +68,16 @@ select option { background: #1c1c1f; color: #fff; }
 .nav button.on { background: rgba(255, 255, 255, .17); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .24); color: #fff; }
 .scroll { padding-bottom: calc(var(--sab) + 104px); }
 .sample { width: max-content; margin: calc(var(--sat) + 10px) auto -8px; padding: 2px 16px; border-radius: 18px; background: rgba(255, 255, 255, .1); box-shadow: var(--edge); }
-.toast { bottom: calc(var(--sab) + 84px); max-width: calc(100vw - 40px); border-radius: 22px; color: #fff; background: rgba(58, 58, 64, .72); box-shadow: var(--edge), var(--lift); }
+.toast { bottom: calc(var(--sab) + 84px); max-width: calc(100vw - 40px); border-radius: 22px; color: #fff; background: rgba(48, 46, 45, .7); box-shadow: var(--edge), var(--lift); }
 
 .veil { background: rgba(0, 0, 0, .4); animation: fade .2s both; }
 .sheet {
   inset: auto 8px calc(var(--sab) + 8px); max-height: calc(100dvh - var(--sat) - 28px); border: 0; border-radius: 34px;
-  background: rgba(30, 30, 35, .74); box-shadow: var(--edge), 0 20px 60px rgba(0, 0, 0, .6);
+  background: rgba(25, 24, 24, .7); box-shadow: var(--edge), 0 20px 60px rgba(0, 0, 0, .6);
   -webkit-backdrop-filter: blur(42px) saturate(190%); backdrop-filter: blur(42px) saturate(190%); padding: 0 20px 22px;
 }
 .sheet:not([data-seen]) { animation: lift .34s var(--ease) backwards; }
-.sheet header { top: 0; padding: 20px 14px 12px 20px; background: linear-gradient(rgb(44, 44, 50) 72%, rgba(44, 44, 50, 0)); }
+.sheet header { top: 0; padding: 20px 14px 12px 20px; background: linear-gradient(rgba(38, 37, 36, .96) 72%, rgba(38, 37, 36, 0)); }
 .sheet header::before { content: ''; position: absolute; top: 8px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: rgba(255, 255, 255, .32); }
 @keyframes lift { from { transform: translateY(46px); opacity: 0; } }
 
@@ -364,3 +362,6 @@ button.tile { text-align: left; }
 @media (max-width: 350px) { .away { font-size: 12.5px; } .away .text { font-size: 12px; } #missionmap .daybar b { font-size: 13.5px; } #missionmap .daybar { gap: 5px; } }
 /* Opening with the face. */
 .faceic { width: 84px; height: 84px; color: rgba(255, 255, 255, .88); } .facelock .gate { max-width: 340px; } .facelock .gate p.muted { font-size: 15px; line-height: 1.45; margin-bottom: 6px; } .lock-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; }
+/* Words that lie straight on the picture, with no glass beneath them. */
+.scroll, .lock { text-shadow: 0 1px 10px rgba(0, 0, 0, .55); } .card, .goal, .wish, .pin, .subs .on, .go { text-shadow: none; } .find::placeholder { color: var(--text-3); opacity: 1; }
+.subs button:not(.on), .find { background-color: rgba(52, 50, 50, .4); } .app .subs button:not(.on) { color: rgba(250, 249, 247, .92); } .scroll > .empty, .scroll > .hint, .stackv > .empty { color: var(--text-2); }
