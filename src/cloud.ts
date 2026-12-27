@@ -7,7 +7,7 @@ import * as R from './records.ts';
 const url: string = import.meta.env.VITE_SUPABASE_URL ?? '', key: string = import.meta.env.VITE_SUPABASE_KEY ?? '';
 export const on = Boolean(url && key);
 export type Space = 'personal' | 'shared';
-export type Person = { user_id: string; slot: 'randy' | 'sol'; name: string; role: 'admin' | 'standard'; password_set: boolean };
+export type Person = { user_id: string; slot: 'randy' | 'sol'; name: string; role: 'admin' | 'standard'; password_set: boolean; timezone?: string };
 
 /** An emailed link signs in through the address; it must end in choosing a password. */
 export const fromLink = /type=(invite|recovery)/.test(location.hash);

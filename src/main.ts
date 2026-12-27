@@ -17,6 +17,7 @@ import * as RS from './review-screen.ts';
 import * as S from './screens.ts';
 import * as pin from './pin.ts';
 import { morph } from './morph.ts';
+import { greeting } from './workspace.ts';
 import * as store from './store.ts';
 import * as C from './cloud.ts';
 import * as A from './access.ts';
@@ -139,18 +140,14 @@ const ICONS: Record<string, string> = {
   vision: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.8"/>'
 };
 const nav = () => `<nav class="nav" aria-label="Principal">${TABS().map(([t, n]) => `<button type="button" class="${prefs.tab === t ? 'on' : ''}" data-tab="${t}"${prefs.tab === t ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">${ICONS[t]}</svg><span>${n}</span></button>`).join('')}</nav><button type="button" class="plus" data-do="quick" aria-label="Agregar movimiento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg></button>`;
-const spaces = () => {
-  if (prefs.tab === 'wealth') return '';
-  return `<div class="space"><div class="switch n2" role="group" aria-label="Espacio">${([['personal', 'Personal'], ['shared', 'En pareja']] as const).map(([k, n]) => `<button type="button" class="${ctx.space === k ? 'on' : ''}" aria-pressed="${ctx.space === k}" data-do="space" data-id="${k}">${n}</button>`).join('')}</div></div>`;
-};
 function screen(): string {
   const t = prefs.tab;
-  return t === 'money' ? S.moneyScreen() : t === 'planner' ? PS.planner(S.top('Planificador', false)) : t === 'wealth' ? S.wealth() : t === 'vision' ? S.vision() : t === 'settings' ? S.settings(pin.hasPin(), C.on ? C.me : null) : S.home();
+  return t === 'money' ? S.moneyScreen() : t === 'planner' ? PS.planner(S.top('Planificador')) : t === 'wealth' ? S.wealth() : t === 'vision' ? S.vision() : t === 'settings' ? S.settings(pin.hasPin(), C.on ? C.me : null) : S.home();
 }
 function render() {
   if (gate !== 'open') { app.className = 'app'; morph(app, gateView()); return; }
   app.className = 'app wide';
-  morph(app, `${now().example ? `<div class="sample">Datos inventados. ${btn('restart', 'Salir', '', 'text')}</div>` : ''}<main${ui.form ? ' inert' : ''}>${spaces()}${screen()}</main>${nav()}<div id="sheet">${sheet()}</div>`);
+  morph(app, `${now().example ? `<div class="sample">Datos inventados. ${btn('restart', 'Salir', '', 'text')}</div>` : ''}<main${ui.form ? ' inert' : ''}>${screen()}</main>${nav()}<div id="sheet">${sheet()}</div>`);
 }
 function redraw() { const y = window.scrollY; render(); window.scrollTo(0, y); }
 /** Redraws only the sheet, so typing and scrolling are not lost. */
@@ -331,6 +328,7 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   const el = e.target as HTMLSelectElement | HTMLInputElement, back = () => { redraw(); document.getElementById(el.id)?.focus(); };
+  if ('space' in el.dataset) { void actions.space(el.value); return document.getElementById('ws')?.focus({ preventScroll: true }); }
   if ('scope' in el.dataset) { prefs.scope = el.value; store.savePrefs(); return back(); }
   if ('habitPick' in el.dataset) { HS.hv.habit = el.value; return back(); }
   if ('planPick' in el.dataset) { PS.pv.month = el.value; return back(); }
@@ -369,15 +367,17 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('load', (e) => { const el = e.target as HTMLElement; if (!(el instanceof HTMLImageElement) || !('photo' in el.dataset)) return; el.classList.add('in'); el.parentElement?.querySelector('.ph')?.remove(); }, true);
 document.addEventListener('error', (e) => { const el = e.target as HTMLElement; if (!(el instanceof HTMLImageElement) || !('logo' in el.dataset)) return; el.style.display = 'none'; if (el.nextElementSibling) (el.nextElementSibling as HTMLElement).hidden = false; }, true);
 
-let away = 0, shown = M.today();
+let away = 0, shown = M.today(), hello = '';
+/** The greeting follows the clock while Home stays open. */
+function greet() { const g = greeting(); if (g !== hello) { hello = g; if (gate === 'open' && prefs.tab === 'home' && !ui.form) redraw(); } }
 function newDay() { if (shown === M.today() || ui.form || gate !== 'open') return; shown = HS.hv.day = M.today(); HS.hv.month = shown.slice(0, 7); refresh(); redraw(); }
 document.addEventListener('visibilitychange', () => {
   if (gate !== 'open') return;
   if (document.hidden) { away = Date.now(); return; }
   if (pin.hasPin() && Date.now() - away > 60000) { shut(); return void actions.lock(''); }
-  newDay(); void pull();
+  newDay(); greet(); void pull();
 });
-setInterval(() => { if (!document.hidden) { newDay(); void pull(); } }, 60000);
+setInterval(() => { if (!document.hidden) { newDay(); greet(); void pull(); } }, 60000);
 // Another tab saved: take its version instead of overwriting it.
 window.addEventListener('storage', (e) => {
   const w = SPACES.find((x) => store.KEYS[x] === e.key);
@@ -395,7 +395,7 @@ window.addEventListener('beforeunload', (e) => { if (waiting.size) e.preventDefa
 if (C.on) {
   gate = 'account';
   void A.start({ brand, draw: () => { if (gate === 'account') render(); }, enter: () => {
-    ctx.me = C.me!.slot; ctx.space = 'personal'; prefs.tab = 'home'; gate = 'open';
+    ctx.me = C.me!.slot; ctx.space = 'personal'; if (C.me!.timezone) M.setZone(C.me!.timezone); prefs.tab = 'home'; gate = 'open';
     adopt({ personal: structuredClone(C.stateOf('personal')!), shared: structuredClone(C.stateOf('shared')!) }); prefs.scope = M.main(ctx.personal).id; refresh();
     // the session stays open; what is asked every time is this person's code
     if (pin.owner() !== C.me!.slot) pin.forgetPin();

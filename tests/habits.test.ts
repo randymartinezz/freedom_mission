@@ -60,3 +60,8 @@ test('el mapa distingue parcial, pendiente, futuro y descanso entre dos personas
   const s = set([habit(undefined, ago(3))], [1, 2], [1]), l = s.habits!, k = (d: string) => H.dot(s, l, H.SLOTS, d);
   assert.deepEqual([k(ago(4)), k(ago(3)), k(ago(2)), k(ago(1)), k(T), k(M.addDays(T, 1))], ['before', 'miss', 'part', 'done', 'pending', 'future']);
 });
+test('el saludo sigue la hora local de cada persona', async () => {
+  const { greeting } = await import('../src/workspace.ts'), { ctx } = await import('../src/ctx.ts'), at = (h: string) => greeting(new Date(`2026-12-27T${h}:00Z`));
+  ctx.me = 'randy'; assert.deepEqual(['08:59', '09:00', '15:59', '16:00', '22:59', '23:00'].map((h) => at(h).split(',')[0]), ['Buenas noches', 'Buenos días', 'Buenos días', 'Buenas tardes', 'Buenas tardes', 'Buenas noches']);
+  ctx.me = 'sol'; assert.equal(at('12:00'), 'Buenos días, Sol.'); ctx.me = 'randy';
+});
