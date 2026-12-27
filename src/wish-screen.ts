@@ -1,7 +1,7 @@
 /* Randy's acquisitions: large pictures, few words, real money set aside. */
 import * as M from './model.ts';
 import * as W from './wishes.ts';
-import { btn, cash, cents, day, esc, head, meter, plain, type Field, type Form } from './ui.ts';
+import { plus, btn, cash, cents, day, esc, head, meter, plain, type Field, type Form } from './ui.ts';
 import { ctx } from './ctx.ts';
 
 const s = () => ctx.personal, pick = (l: readonly string[]): [string, string][] => l.map((x) => [x, x]);
@@ -27,11 +27,11 @@ function card(w: W.Wish, big = false): string {
 }
 export function nextUp(): string {
   const l = W.next(s());
-  return head('Próximas adquisiciones', btn('new-plan', 'Agregar')) + (l.length ? `<div class="wishes lead">${l.map((w) => card(w, true)).join('')}</div>` : '<p class="empty">Agrega lo que quieres comprar y su año. El avance sale de lo que apartes de verdad.</p>');
+  return head('Próximas adquisiciones', plus('new-plan', 'Agregar próxima adquisición')) + (l.length ? `<div class="wishes lead">${l.map((w) => card(w, true)).join('')}</div>` : '<p class="empty">Agrega lo que quieres comprar y su año. El avance sale de lo que apartes de verdad.</p>');
 }
 export function dream(): string {
   const got = s().wishes!.filter(W.owned);
-  return `${W.CATEGORIES.map((c) => { const l = W.collection(s(), c); return head(c, btn('new-wish', 'Agregar', c)) + (l.length ? `<div class="wishes">${l.map((w) => card(w)).join('')}</div>` : '<p class="empty">Vacío por ahora.</p>'); }).join('')}${got.length ? head('Adquiridos') + `<div class="wishes">${got.map((w) => card(w)).join('')}</div>` : ''}`;
+  return `${W.CATEGORIES.map((c) => { const l = W.collection(s(), c); return head(c, plus('new-wish', `Agregar en ${c}`, c)) + (l.length ? `<div class="wishes">${l.map((w) => card(w)).join('')}</div>` : '<p class="empty">Vacío por ahora.</p>'); }).join('')}${got.length ? head('Adquiridos') + `<div class="wishes">${got.map((w) => card(w)).join('')}</div>` : ''}`;
 }
 export function view(id: string): Form {
   const w = find(id), f = W.fund(s(), w), g = w.goal ? s().goals.find((x) => x.id === w.goal) : undefined, line = (a: string, b: string) => `<div class="li"><div class="hit"><span class="l"><span class="t">${a}</span></span><span class="v">${esc(b)}</span></div></div>`;

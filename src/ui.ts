@@ -26,6 +26,9 @@ export const plain = (c?: number) => (c ? String(c / 100) : '');
 export const btn = (act: string, text: string, id = '', cls = 'mini') =>
   `<button type="button" class="${cls}" data-do="${act}"${id ? ` data-id="${esc(id)}"` : ''}>${esc(text)}</button>`;
 
+/** The only way to create something: a small + beside the heading it belongs to. */
+export const plus = (act: string, label: string, id = '') => `<button type="button" class="addi" data-do="${act}"${id ? ` data-id="${esc(id)}"` : ''} aria-label="${esc(label)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>`;
+
 export type Row = { title: string; sub?: string; value?: string; tone?: 'up' | 'late' | 'off' | ''; act?: string; id?: string; side?: string };
 export function rows(list: Row[], empty: string): string {
   if (!list.length) return `<p class="empty">${esc(empty)}</p>`;

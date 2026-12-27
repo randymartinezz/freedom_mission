@@ -26,15 +26,12 @@ function termsOf(v: Values, kind: P.Line['kind']): P.Terms {
   keepRates(v, [v.cur as M.Cur], M.today());
   return { name: (v.name ?? '').trim(), amount, cur: v.cur as M.Cur, category, ...(v.day ? { day: Number(v.day) } : {})  };
 }
-const WHAT: [string, string][] = [['income', 'Ingreso'], ['expense', 'Gasto']];
-/** Everything the + does here: a line of the plan, or a door to the rest. */
-export function add(): Form {
-  const of = (v: Values): P.Line['kind'] => (v.what === 'income' ? 'income' : 'expense'), wait = P.fromMoney(s()).length;
+export function add(kind: P.Line['kind']): Form {
   return {
-    title: 'Agregar al plan', what: 'Agregado al plan', button: 'Agregar', values: { cur: 'USD', every: '1', what: 'expense' },
-    fields: (v) => [{ n: 'what', label: 'Qué agregas', t: 'seg', o: WHAT }, ...fields(v, of(v)), past() ? { n: 'x', label: `Solo para ${monthName(pv.month)}, porque ese mes ya cerró.`, t: 'note' } : { n: 'every', label: 'Se repite cada mes', t: 'check' }, ...(!past() && !v.every && v.what !== 'income' ? [{ n: 'y', label: 'Extraordinario: no sube tu punto de equilibrio.', t: 'note' } as Field] : [])],
-    submit: (v) => { P.add(s(), of(v), pv.month, termsOf(v, of(v)), Boolean(v.every)); },
-    extra: () => `<div class="more"><div>${btn('money-quick', 'Registrar en Dinero')}${btn('plan-targets', 'Ahorro e inversión')}${wait ? btn('plan-bring', `Traer de Dinero (${wait})`) : ''}</div></div>`
+    title: kind === 'income' ? 'Nuevo ingreso' : 'Nuevo gasto', what: 'Agregado al plan', button: 'Agregar al plan', values: { cur: 'USD', every: '1' },
+    fields: (v) => [...fields(v, kind), past() ? { n: 'x', label: `Solo para ${monthName(pv.month)}, porque ese mes ya cerró.`, t: 'note' } : { n: 'every', label: 'Se repite cada mes', t: 'check' }, ...(!past() && !v.every && kind === 'expense' ? [{ n: 'y', label: 'Extraordinario: no sube tu punto de equilibrio.', t: 'note' } as Field] : [])],
+    submit: (v) => { P.add(s(), kind, pv.month, termsOf(v, kind), Boolean(v.every)); },
+    extra: () => `<div class="more"><div>${btn('quick', 'Registrar en Dinero', kind === 'income' ? 'in' : 'out')}</div></div>`
   };
 }
 export function line(id: string): Form {

@@ -1,7 +1,7 @@
 /* The Planificador: one month, read like a small spreadsheet. */
 import * as M from './model.ts';
 import * as P from './planner.ts';
-import { btn, cash, esc, monthName } from './ui.ts';
+import { plus, btn, cash, esc, monthName } from './ui.ts';
 import { now } from './ctx.ts';
 import { prefs } from './store.ts';
 import * as H from './habits.ts';
@@ -18,9 +18,9 @@ function picker(): string {
 }
 const folded = (k: string) => prefs.sub['fold-' + k] === '1';
 /** A section of the sheet: its subtotal is the row that opens and closes it. */
-function section(k: string, name: string, plan: string, real: string, body: string): string {
+function section(k: string, name: string, add: string, plan: string, real: string, body: string): string {
   const shut = folded(k);
-  return `<tbody class="sec"><tr class="cap"><th scope="rowgroup"><button type="button" class="pcell" data-do="plan-fold" data-id="${k}" aria-expanded="${!shut}"><i aria-hidden="true">${shut ? '›' : '⌄'}</i>${name}</button></th><td>${plan}</td><td>${real}</td></tr>${shut ? '' : body}</tbody>`;
+  return `<tbody class="sec"><tr class="cap"><th scope="rowgroup"><button type="button" class="pcell" data-do="plan-fold" data-id="${k}" aria-expanded="${!shut}"><i aria-hidden="true">${shut ? '›' : '⌄'}</i>${name}</button>${add}</th><td>${plan}</td><td>${real}</td></tr>${shut ? '' : body}</tbody>`;
 }
 function rows(x: P.Month, kind: 'income' | 'expense'): { plan: number; real: number; body: string } {
   const list = x.rows.filter((r) => r.line.kind === kind).sort((a, b) => (a.t.day ?? 99) - (b.t.day ?? 99)), loose = x.loose[kind], extra = x.looseUsd[kind];
@@ -31,7 +31,7 @@ function rows(x: P.Month, kind: 'income' | 'expense'): { plan: number; real: num
 }
 export function planner(top: string): string {
   const s = now(), x = P.month(s, pv.month), wait = P.fromMoney(s).length, inc = rows(x, 'income'), life = rows(x, 'expense'), blank = !inc.body && !life.body;
-  const sec = (k: string, name: string, r: typeof inc) => section(k, name, cash(r.plan), cash(r.real), r.body), goal = (n: string, v: number) => `<tr><th scope="row"><button type="button" class="pcell" data-do="plan-targets"><span>${n}</span></button></th><td class="${v ? '' : 'none'}">${v ? cash(v) : '–'}</td><td class="none">–</td></tr>`;
+  const sec = (k: string, name: string, r: typeof inc) => section(k, name, plus('plan-add', k === 'income' ? 'Agregar ingreso' : 'Agregar gasto', k === 'income' ? 'income' : 'expense'), cash(r.plan), cash(r.real), r.body), goal = (n: string, v: number) => `<tr><th scope="row"><button type="button" class="pcell" data-do="plan-targets"><span>${n}</span></button></th><td class="${v ? '' : 'none'}">${v ? cash(v) : '–'}</td><td class="none">–</td></tr>`;
   return `<div class="scroll">${top}${picker()}<div class="card plan">
     <div class="sums"><div><span class="s">${x.projected < 0 ? 'Déficit proyectado' : 'Superávit proyectado'}</span><b class="${x.projected < 0 ? 'late' : ''}">${cash(x.projected)}</b></div><div><span class="s">Punto de equilibrio</span><b>${cash(x.base)}</b></div></div>
     <table><thead><tr><th scope="col">Concepto</th><th scope="col">Plan</th><th scope="col">Real</th></tr></thead>

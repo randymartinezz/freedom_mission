@@ -29,6 +29,11 @@ function mark(list: H.Habit[], d: string): [string, string, string] {
 const legend = () => `<div class="legend">${Object.entries(side() === 'shared' ? SAY : SOLO).map(([k, [a, b]]) => `<span><i class="hc ${k === 'yes' ? 'both' : k}">${a}</i>${b}</span>`).join('')}</div>`;
 const daybar = (kind: string, text: string, next: boolean) => `<div class="daybar"><b>${esc(text)}</b><button type="button" class="icon" data-track="${kind}:-1" aria-label="Anterior">‹</button><button type="button" class="icon" data-track="${kind}:1" aria-label="Siguiente"${next ? '' : ' disabled'}>›</button></div>`;
 
+/** The date under the greeting is also how one looks back. */
+export function dayNav(): string {
+  const d = hv.day, t = M.today();
+  return `<div class="datenav"><span>${esc(longDay(d))}</span>${d === t ? '' : btn('day-now', 'Hoy', '', 'text')}<button type="button" class="icon" data-track="day:-1" aria-label="Día anterior">‹</button><button type="button" class="icon" data-track="day:1" aria-label="Día siguiente"${d < t ? '' : ' disabled'}>›</button></div>`;
+}
 const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.500" y="10.500" width="13" height="9" rx="2.500"/><path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500"/></svg>';
 /** Every habit of the day in one list, like the daily standard. A rest day shows a lock. */
 function dayView(list: H.Habit[]): string {
@@ -42,7 +47,7 @@ function dayView(list: H.Habit[]): string {
       ${shared && due ? `<span class="with ${theirs ? 'on' : ''}">${H.WHO[other]}<small>${theirs ? '✓ Cumplido' : d < t ? 'Sin cumplir' : 'Pendiente'}</small></span>` : !shared && owner(h.id) === 'shared' ? '<span class="with"><small>En pareja</small></span>' : ''}<button type="button" class="ed" data-do="habit" data-id="${h.id}" aria-label="Editar ${esc(h.name)}">›</button></div>`;
   };
   const people = shared ? H.SLOTS : [ctx.me], count = (w: H.Slot, l: string[]) => { const x = tally(l, w); return `${x.done} / ${x.due}`; }, name = (w: H.Slot) => (shared ? H.WHO[w] : 'Hábitos');
-  return `${daybar('day', d === t ? 'Hoy, ' + day(d) : longDay(d), d < t)}<div class="card card-lg habits">${here.map(row).join('')}
+  return `<div class="card card-lg habits">${here.map(row).join('')}
     <div class="std-foot">${people.map((w) => `<div class="row-between"><span class="label">${name(w)}</span><span class="kicker"><b>${count(w, [d])}</b> ${d === t ? 'hoy' : 'ese día'} · ${count(w, week)} en la semana</span></div>`).join('')}</div></div>`;
 }
 function weekView(list: H.Habit[]): string {
@@ -80,8 +85,8 @@ function stats(list: H.Habit[], all: H.Habit[]): string {
 /** Today first, then the map, then how consistent it has been. */
 export function tracker(): string {
   const all = st().habits!, list = H.active(st()), off = all.filter((h) => h.archived && owner(h.id) === side()), v = prefs.sub.cal ?? 'map';
-  return `<div class="stackv">${all.length ? `${dayView(all)}<div class="row-end">${btn('new-habit', 'Nuevo hábito')}</div>
-    <div class="maphead"><h2>Mapa de la misión</h2>${tabs('cal', v, [['map', 'Mapa'], ['month', 'Mes'], ['week', 'Semana']])}</div>${v === 'month' ? monthView(all) : v === 'week' ? weekView(all) : mapView(all)}${stats(list, all)}` : `<p class="empty">${side() === 'shared' ? 'Agreguen el primer hábito.' : 'Agrega los hábitos que solo tú verás.'}</p><div class="row-end">${btn('new-habit', 'Nuevo hábito')}</div>`}
+  return `<div class="stackv">${all.length ? `${dayView(all)}
+    <div class="maphead"><h2>Mapa de la misión</h2>${tabs('cal', v, [['map', 'Mapa'], ['month', 'Mes'], ['week', 'Semana']])}</div>${v === 'month' ? monthView(all) : v === 'week' ? weekView(all) : mapView(all)}${stats(list, all)}` : `<p class="empty">${side() === 'shared' ? 'Agreguen el primer hábito.' : 'Agrega los hábitos que solo tú verás.'}</p>`}
     ${off.length ? head('Archivados') + `<div class="card list">${off.map((h) => `<div class="li"><button type="button" class="hit" data-do="habit" data-id="${h.id}"><span class="l"><span class="t">${esc(h.name)}</span><span class="s">Hasta el ${day(M.addDays(h.archived!, -1))}. Su historial se conserva.</span></span></button></div>`).join('')}</div>` : ''}</div>`;
 }
 

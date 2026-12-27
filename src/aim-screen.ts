@@ -1,7 +1,7 @@
 /* The vision board: goals with a picture, a date and honest progress. */
 import * as M from './model.ts';
 import * as A from './aims.ts';
-import { btn, cash, cents, day, esc, head, meter, plain, rows, type Field, type Form } from './ui.ts';
+import { plus, btn, cash, cents, day, esc, head, meter, plain, rows, type Field, type Form } from './ui.ts';
 import { now, ours } from './ctx.ts';
 
 const { es } = M, s = () => now(), pick = (l: readonly string[]): [string, string][] => l.map((x) => [x, x]);
@@ -10,7 +10,7 @@ const order = { Alta: 0, Media: 1, Baja: 2 };
 export const sorted = () => [...s().aims!].sort((a, b) => order[a.priority] - order[b.priority] || ((a.due ?? '9') < (b.due ?? '9') ? -1 : 1));
 export function board(): string {
   const l = sorted();
-  return `${head(ours() ? 'Tablero en pareja' : 'Mi tablero', btn('new-aim', 'Agregar'))}${l.length ? `<div class="aims">${l.map((a) => { const x = A.state(s(), a); return `<button type="button" class="aim${a.image ? '' : ' bare'}" data-do="aim" data-id="${a.id}">${a.image ? `<img src="${esc(a.image)}" alt="" loading="lazy">` : ''}<span class="in"><span class="s">${esc(a.category)}${a.due ? ' · ' + day(a.due) : ''}</span><span class="t">${esc(a.title)}</span><span class="row-between"><span class="s">${esc(say(a, x.value))} de ${esc(say(a, a.target))}</span><span class="s">${x.label === 'En progreso' ? Math.round(x.progress * 100) + '%' : x.label}</span></span>${meter(x.progress)}</span></button>`; }).join('')}</div>` : `<p class="empty">${ours() ? 'Agreguen viajes, su futura casa, ahorros o lo que quieran lograr juntos.' : 'Agrega lo que quieres lograr. Solo tú lo verás.'}</p>`}`;
+  return `${head(ours() ? 'Tablero en pareja' : 'Mi tablero', plus('new-aim', 'Agregar meta'))}${l.length ? `<div class="aims">${l.map((a) => { const x = A.state(s(), a); return `<button type="button" class="aim${a.image ? '' : ' bare'}" data-do="aim" data-id="${a.id}">${a.image ? `<img src="${esc(a.image)}" alt="" loading="lazy">` : ''}<span class="in"><span class="s">${esc(a.category)}${a.due ? ' · ' + day(a.due) : ''}</span><span class="t">${esc(a.title)}</span><span class="row-between"><span class="s">${esc(say(a, x.value))} de ${esc(say(a, a.target))}</span><span class="s">${x.label === 'En progreso' ? Math.round(x.progress * 100) + '%' : x.label}</span></span>${meter(x.progress)}</span></button>`; }).join('')}</div>` : `<p class="empty">${ours() ? 'Agreguen viajes, su futura casa, ahorros o lo que quieran lograr juntos.' : 'Agrega lo que quieres lograr. Solo tú lo verás.'}</p>`}`;
 }
 export function aimForm(id = ''): Form {
   const a = s().aims!.find((x) => x.id === id), money = (n?: number) => (n === undefined ? '' : plain(n) || '0');
