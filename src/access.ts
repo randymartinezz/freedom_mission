@@ -34,7 +34,7 @@ export function view(): string {
   }
 }
 function to(s: Step, why = '') { step = s; note = why; busy = false; host.draw(); }
-function local(): M.State | null { try { const s = store.load(); return s && !s.example ? s : null; } catch { return null; } }
+function local(): M.State | null { try { const s = store.load(); return s && !s.example ? P.ready(s) : null; } catch { return null; } }
 
 export async function start(h: Host) { host = h; await C.connect(); await proceed(); }
 let link = C.fromLink;
@@ -79,7 +79,7 @@ export const actions: Record<string, () => unknown> = {
     i.onchange = () => { const f = i.files?.[0]; if (f) void run(async () => {
       let d: any; try { d = JSON.parse(await f.text()); } catch { throw new Error('Ese archivo no se puede leer.'); }
       let s: M.State;
-      try { s = d.format === 'freedom-mission' ? M.fromBoard(d, d.challenge?.start <= M.today() ? d.challenge.start : M.today()) : M.check(d); if (s.planner && !P.sound(s.planner)) throw 0; } catch { throw new Error('Ese archivo no es una copia válida de Freedom Mission.'); }
+      try { s = d.format === 'freedom-mission' ? M.fromBoard(d, d.challenge?.start <= M.today() ? d.challenge.start : M.today()) : M.check(d); P.ready(s); if (M.main(s).kind !== 'personal') throw 0; } catch { throw new Error('Ese archivo no es una copia válida de Freedom Mission.'); }
       await bring(s);
     }); };
     i.click();

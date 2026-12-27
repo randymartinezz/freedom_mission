@@ -35,7 +35,7 @@ test('a transfer between entities is never income and cancels out', () => {
 });
 test('businesses stay out until ownership is confirmed, then count by share', () => {
   const { s, e, a, biz } = start();
-  M.move(s, 'in', { entity: e('Alpha'), date: T, account: biz, category: a('Alpha', 'Sales'), amount: 100000, memo: '' });
+  M.move(s, 'in', { entity: e('Alpha'), date: T, account: biz, category: a('Alpha', 'Ventas'), amount: 100000, memo: '' });
   assert.equal(M.consolidated(s).netWorth, 1500000);
   M.entity(s, e('Alpha')).share = 40;
   assert.equal(M.consolidated(s).netWorth, 1540000);
@@ -46,17 +46,17 @@ test('money to collect counts only when collected, in parts, never beyond', () =
   s.bills.push(b);
   let p = M.position(s, e('Alpha'));
   assert.deepEqual([p.toCollect, p.netWorth, M.flow(s, e('Alpha'), MO).income], [100000, 0, 0]);
-  const t = M.settle(s, b, { date: T, account: biz, category: a('Alpha', 'Sales'), amount: 40000 });
+  const t = M.settle(s, b, { date: T, account: biz, category: a('Alpha', 'Ventas'), amount: 40000 });
   p = M.position(s, e('Alpha'));
   assert.deepEqual([p.toCollect, p.netWorth, M.billStatus(s, b)], [60000, 40000, 'Partial']);
   assert.equal(M.forecast(s, e('Alpha'), 30), 100000);
-  assert.throws(() => M.settle(s, b, { date: T, account: biz, category: a('Alpha', 'Sales'), amount: 60001 }));
+  assert.throws(() => M.settle(s, b, { date: T, account: biz, category: a('Alpha', 'Ventas'), amount: 60001 }));
   M.voidTx(s, t.id, 'x'); assert.equal(M.open(s, b), 100000);
   b.due = M.addDays(T, -1); assert.equal(M.forecast(s, e('Alpha'), 30), 0);
 });
 test('card spending is one expense, paying the card is none, interest is', () => {
   const { s, e, a } = start(), me = e('Personal'), card = a('Personal', 'Card'), cash = a('Personal', 'Cash');
-  M.move(s, 'out', { entity: me, date: T, account: card, category: a('Personal', 'Food'), amount: 10000, memo: '' });
+  M.move(s, 'out', { entity: me, date: T, account: card, category: a('Personal', 'Comida'), amount: 10000, memo: '' });
   assert.equal(M.owed(s, card), 610000);
   M.payDebt(s, { date: T, debt: card, from: cash, principal: 10000, interest: 500, memo: '' });
   assert.equal(M.owed(s, card), 600000); assert.equal(M.flow(s, me, MO).expense, 10500);
@@ -64,7 +64,7 @@ test('card spending is one expense, paying the card is none, interest is', () =>
 });
 test('other currencies keep the original amount and use the rate of the day', () => {
   const { s, e, a } = start(), me = e('Personal');
-  assert.throws(() => M.addAccount(s, { entity: me, name: 'Pesos', cls: 'asset', sub: 'bank', cur: 'DOP' }, 600000, T), /exchange rate/);
+  assert.throws(() => M.addAccount(s, { entity: me, name: 'Pesos', cls: 'asset', sub: 'bank', cur: 'DOP' }, 600000, T), /tasa de cambio/);
   s.accounts = s.accounts.filter((x) => x.name !== 'Pesos');
   M.setRate(s, M.addDays(T, -50), 'DOP', 60, 'bank');
   const dop = M.addAccount(s, { entity: me, name: 'Pesos', cls: 'asset', sub: 'bank', cur: 'DOP' }, 600000, M.addDays(T, -50));
@@ -77,19 +77,19 @@ test('other currencies keep the original amount and use the rate of the day', ()
 });
 test('invalid records are refused', () => {
   const { s, e, a, biz } = start(), n = s.txs.length;
-  assert.throws(() => M.post(s, { entity: e('Personal'), date: T, kind: 'x', memo: '', lines: [{ a: a('Personal', 'Cash'), amt: 1, usd: 1 }, { a: biz, amt: -1, usd: -1 }] }), /mix/);
-  assert.throws(() => M.post(s, { entity: e('Personal'), date: T, kind: 'x', memo: '', lines: [{ a: a('Personal', 'Cash'), amt: 1, usd: 1 }, { a: a('Personal', 'Food'), amt: -1, usd: -2 }] }), /match/);
-  assert.throws(() => M.move(s, 'out', { entity: e('Personal'), date: M.addDays(T, 1), account: a('Personal', 'Cash'), category: a('Personal', 'Food'), amount: 1, memo: '' }));
+  assert.throws(() => M.post(s, { entity: e('Personal'), date: T, kind: 'x', memo: '', lines: [{ a: a('Personal', 'Cash'), amt: 1, usd: 1 }, { a: biz, amt: -1, usd: -1 }] }), /mezclar/);
+  assert.throws(() => M.post(s, { entity: e('Personal'), date: T, kind: 'x', memo: '', lines: [{ a: a('Personal', 'Cash'), amt: 1, usd: 1 }, { a: a('Personal', 'Comida'), amt: -1, usd: -2 }] }), /cuadran/);
+  assert.throws(() => M.move(s, 'out', { entity: e('Personal'), date: M.addDays(T, 1), account: a('Personal', 'Cash'), category: a('Personal', 'Comida'), amount: 1, memo: '' }));
   assert.equal(s.txs.length, n);
 });
 test('recurring items and debt minimums project, and stop once confirmed', () => {
   const { s, e, a } = start(), me = e('Personal'), cash = a('Personal', 'Cash');
   const base = M.forecast(s, me, 90);
-  s.recurring.push({ id: 'r', dir: 'out', entity: me, name: 'Rent', amount: 10000, account: cash, category: a('Personal', 'Housing'), day: 31, from: T, skipped: [] });
+  s.recurring.push({ id: 'r', dir: 'out', entity: me, name: 'Rent', amount: 10000, account: cash, category: a('Personal', 'Vivienda'), day: 31, from: T, skipped: [] });
   const due = M.ahead(s, me, M.addDays(T, 90)).filter((d) => d.id === 'r');
   assert.ok(due.length >= 3 && due.every((d) => d.date.slice(0, 7) === d.month));
   assert.equal(M.forecast(s, me, 90), base - 10000 * due.length);
-  M.move(s, 'out', { entity: me, date: T, account: cash, category: a('Personal', 'Housing'), amount: 10000, memo: 'Rent', ref: 'r', month: due[0].month });
+  M.move(s, 'out', { entity: me, date: T, account: cash, category: a('Personal', 'Vivienda'), amount: 10000, memo: 'Rent', ref: 'r', month: due[0].month });
   assert.equal(M.forecast(s, me, 90), base - 10000 * due.length);
   Object.assign(M.account(s, a('Personal', 'Card')), { min: 400000, dueDay: 28 });
   assert.equal(M.ahead(s, me, M.addDays(T, 120)).filter((d) => d.type === 'debt').reduce((n, d) => n + d.usd, 0), -600000);

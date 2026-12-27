@@ -1,21 +1,22 @@
-/* Where the workspace is kept. Today: this browser. The database replaces this
-   file at the end; nothing else needs to know. */
+/* Where the workspace is kept. This browser, when there are no
+   accounts; with accounts, `cloud.ts` does it and nothing stays here. */
 import { check, type State } from './model.ts';
 
-export const KEY = 'fm.app';
+export const KEYS = { personal: 'fm.app', shared: 'fm.shared' };
 const OLD = 'freedomMissionData';
+type Space = keyof typeof KEYS;
 
-export function load(): State | null {
+export function load(w: Space = 'personal'): State | null {
   let raw: string | null = null;
-  try { raw = localStorage.getItem(KEY); } catch { /* storage blocked */ }
+  try { raw = localStorage.getItem(KEYS[w]); } catch { /* storage blocked */ }
   return raw ? check(JSON.parse(raw)) : null;
 }
 /** false when the browser refused, so the screen can say so. */
-export function save(s: State): boolean {
-  try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; }
+export function save(w: Space, s: State): boolean {
+  try { localStorage.setItem(KEYS[w], JSON.stringify(s)); return true; } catch { return false; }
 }
 export function clear() {
-  try { localStorage.removeItem(KEY); } catch { /* nothing kept */ }
+  try { for (const k of Object.values(KEYS)) localStorage.removeItem(k); } catch { /* nothing kept */ }
 }
 /** Days filed in the original app on this same address. Read only, never removed. */
 export function oldDays(): Record<string, any> {

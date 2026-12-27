@@ -8,7 +8,7 @@ function full() {
   const s = M.blank('personal'), T = M.today(), e = M.main(s).id;
   const a = M.addAccount(s, { entity: e, name: 'A', cls: 'asset', sub: 'bank', cur: 'USD' }, 90000, T);
   M.setRate(s, T, 'DOP', 60, 'x'); s.reserves.push({ goal: 'g', account: a.id, amount: 5 }); s.days[T] = { items: { a: 1 }, saved: true };
-  P.add(s, 'expense', 'randy', T.slice(0, 7), { name: 'x', amount: 5, cur: 'USD', category: 'Food' }, true); s.log.push({ at: 'x', what: 'y' }, { at: 'x', what: 'z' });
+  P.add(s, 'expense', T.slice(0, 7), { name: 'x', amount: 5, cur: 'USD', category: 'Food', level: 'min' }, true); s.habits!.push({ id: 'h', name: 'h', category: 'x', days: { [T]: [1] }, start: T }); s.marks!.push({ id: `h|${T}|randy`, at: 'x' }); s.reminders!.push({ id: 'h', time: '06:00' }); s.log.push({ at: 'x', what: 'y' }, { at: 'x', what: 'z' });
   return { s, a };
 }
 const stored = (m: Map<string, R.Rec>) => new Map([...m].map(([k, r]) => [k, { text: R.text(r.data), v: 1 }]));

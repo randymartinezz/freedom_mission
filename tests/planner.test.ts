@@ -2,109 +2,96 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../src/model.ts';
 import * as P from '../src/planner.ts';
+import * as R from '../src/review.ts';
+import * as A from '../src/aims.ts';
 
-const NOW = M.today().slice(0, 7), next = (n: number) => M.addMonths(NOW, n), T = M.today();
-const t = (name: string, amount: number, more: Partial<P.Terms> = {}): P.Terms => ({ name, amount, cur: 'USD', category: 'Other', ...more });
-function start() {
-  const s = M.fromBoard({ format: 'freedom-mission', companies: ['Alpha'], challenge: { start: '2026-01-01', end: '2026-12-31' }, board: { balance: { assets: [{ label: 'Cash', value: 5000, liquid: true }], debts: [{ label: 'Card', value: 900 }], estimatedEquity: [], monthlyIncome: 0 }, businesses: [], goals: [] } }, M.addDays(T, -200));
-  const e = (k: M.Kind) => s.entities.find((x) => x.kind === k)!.id, me = e('personal'), fam = e('family');
-  const cash = s.accounts.find((a) => a.name === 'Cash')!.id;
-  const home = M.addAccount(s, { entity: fam, name: 'Home', cls: 'asset', sub: 'bank', cur: 'USD' }, 100000, M.addDays(T, -200)).id;
-  const spend = (en: string, a: string, n: number, dir: 'in' | 'out' = 'out') => M.move(s, dir, { entity: en, date: T, account: a, category: M.named(s, en, dir === 'in' ? 'income' : 'expense', 'Other'), amount: n, memo: 'x' });
-  return { s, me, fam, cash, home, spend };
+const T = M.today(), NOW = T.slice(0, 7), next = (n: number) => M.addMonths(NOW, n);
+const t = (name: string, amount: number, more: Partial<P.Terms> = {}): P.Terms => ({ name, amount, cur: 'USD', category: 'Otros', level: 'min', ...more });
+function start(space: 'personal' | 'shared' = 'personal') {
+  const s = M.blank(space), e = M.main(s).id, cash = M.addAccount(s, { entity: e, name: 'Caja', cls: 'asset', sub: 'cash', cur: 'USD' }, 500000, M.addDays(T, -200)).id;
+  const spend = (n: number, d = T) => M.move(s, 'out', { entity: e, date: d, account: cash, category: M.named(s, e, 'expense', 'Otros'), amount: n, memo: 'x' });
+  return { s, e, cash, spend };
 }
 const base = () => {
-  const x = start(), { s } = x;
-  const pay = P.add(s, 'income', 'randy', NOW, t('Pay', 300000), true), sol = P.add(s, 'income', 'sol', NOW, t('Sol pay', 200000), true);
-  P.add(s, 'expense', 'randy', NOW, t('Gym', 50000), true); P.add(s, 'expense', 'sol', NOW, t('Phone', 30000), true);
-  const rent = P.add(s, 'expense', 'shared', NOW, t('Rent', 100000, { payer: 'randy', split: { mode: 'percent', randy: 60 } }), true);
-  const food = P.add(s, 'expense', 'shared', NOW, t('Food', 40001, { split: { mode: 'amount', randy: 10000 } }), true);
-  return { ...x, pay, sol, rent, food };
+  const x = start(), { s } = x, pay = P.add(s, 'income', NOW, t('Pago', 300000), true);
+  const rent = P.add(s, 'expense', NOW, t('Alquiler', 100000), true); P.add(s, 'expense', NOW, t('Cenas', 40000, { level: 'life' }), true);
+  P.setTarget(s, NOW, { savings: 20000, investment: 10000 });
+  return { ...x, pay, rent };
 };
 
-test('break-even per person includes the agreed part, and combined counts shared once', () => {
+test('los tres niveles se acumulan y cada gasto cuenta una vez', () => {
   const { s } = base(), m = P.month(s, NOW);
-  assert.deepEqual([m.randy.breakEven, m.sol.breakEven, m.all.breakEven], [50000 + 60000 + 10000, 30000 + 40000 + 30001, 50000 + 30000 + 100000 + 40001]);
-  assert.equal(m.randy.projected, 300000 - 120000);
-  assert.equal(m.all.projected, 500000 - 220001);
+  assert.deepEqual(m.steps.map((x) => x.amount), [100000, 140000, 170000]);
+  assert.deepEqual([m.budget, m.projected, m.savings + m.investment], [140000, 160000, 30000]);
 });
-test('income target adds savings and investment, and asks only for what is missing', () => {
-  const { s, cash, pay } = base();
-  P.setTarget(s, 'randy', NOW, { savings: 20000, investment: 10000 });
-  P.record(s, pay, NOW, { account: cash, amount: 130000, date: T });
-  const m = P.month(s, NOW);
-  assert.deepEqual([m.randy.target, m.randy.toBreakEven, m.randy.toTarget], [150000, 0, 20000]);
-  assert.equal(m.all.target, 220001 + 30000); assert.equal(m.sol.target, m.sol.breakEven);
+test('lo proyectado no avanza ningún nivel; lo recibido sí', () => {
+  const { s, pay, cash } = base();
+  assert.deepEqual(P.month(s, NOW).steps.map((x) => x.left), [100000, 140000, 170000]);
+  P.record(s, pay, NOW, { account: cash, amount: 120000, date: T });
+  assert.deepEqual(P.month(s, NOW).steps.map((x) => x.left), [0, 20000, 50000]);
 });
-test('recording from the plan creates one Money record and never counts twice', () => {
-  const { s, cash, rent, me } = base(), n = s.txs.length;
-  const tx = P.record(s, rent, NOW, { account: cash, amount: 100000, date: T });
-  assert.equal(s.txs.length, n + 1);
-  let m = P.month(s, NOW);
-  assert.deepEqual([m.all.paid, m.randy.paid, m.sol.paid, m.looseUsd.randy], [100000, 60000, 40000, 0]);
-  assert.equal(M.flow(s, me, NOW).expense, 100000);
-  assert.throws(() => P.link(s, rent, NOW, tx.id), /already/);
-  M.voidTx(s, tx.id, 'x'); m = P.month(s, NOW); assert.equal(m.all.paid, 0);
+test('un movimiento registrado desde el plan existe una sola vez', () => {
+  const { s, rent, cash, e } = base(), n = s.txs.length, tx = P.record(s, rent, NOW, { account: cash, amount: 95000, date: T });
+  assert.equal(s.txs.length, n + 1); assert.equal(P.month(s, NOW).spent, 95000); assert.equal(M.flow(s, e, NOW).expense, 95000);
+  assert.throws(() => P.link(s, rent, NOW, tx.id), /ya está/);
+  M.voidTx(s, tx.id, 'x'); assert.equal(P.month(s, NOW).spent, 0);
 });
-test('an existing movement counts while loose and stays one once linked', () => {
-  const { s, fam, home, spend, food } = base();
-  const x = spend(fam, home, 38000);
-  let m = P.month(s, NOW);
-  assert.deepEqual([m.all.paid, m.unsplit, m.randy.paid + m.sol.paid], [38000, 38000, 0]);
-  P.plan(s).share = 50; m = P.month(s, NOW); assert.deepEqual([m.randy.paid, m.sol.paid, m.unsplit], [19000, 19000, 0]);
-  assert.equal(P.candidates(s, food, NOW)[0].id, x.id);
-  P.link(s, food, NOW, x.id); m = P.month(s, NOW);
-  assert.equal(m.all.paid, 38000); assert.equal(m.looseUsd.shared, 0); assert.equal(m.randy.paid, Math.round(38000 * 10000 / 40001));
+test('lo que no estaba en el plan cuenta, y sigue contando una vez al ubicarlo', () => {
+  const { s, rent, spend } = base(), x = spend(90000);
+  assert.equal(P.month(s, NOW).spent, 90000); P.link(s, rent, NOW, x.id);
+  const m = P.month(s, NOW); assert.deepEqual([m.spent, m.looseUsd.expense], [90000, 0]);
 });
-test('household transfers, contributions and business money are not income or spending here', () => {
-  const { s, cash, home, fam, spend } = base();
-  M.transfer(s, { date: T, from: cash, to: home, amount: 60000, memo: '' });
-  spend(fam, home, 30000, 'in');
-  const biz = M.addAccount(s, { entity: s.entities.find((e) => e.kind === 'business')!.id, name: 'B', cls: 'asset', sub: 'bank', cur: 'USD' }, 0, T);
-  spend(biz.entity, biz.id, 90000, 'in'); spend(biz.entity, biz.id, 10000);
-  const m = P.month(s, NOW); assert.deepEqual([m.all.received, m.all.paid], [0, 0]);
+test('los negocios y las transferencias no entran al plan personal', () => {
+  const { s, cash } = base(), b = M.addEntity(s, 'business', 'N').id, a = M.addAccount(s, { entity: b, name: 'B', cls: 'asset', sub: 'bank', cur: 'USD' }, 0, T).id;
+  M.move(s, 'in', { entity: b, date: T, account: a, category: M.named(s, b, 'income', 'Ventas'), amount: 90000, memo: '' }); M.transfer(s, { date: T, from: cash, to: a, amount: 5000, memo: '' });
+  const m = P.month(s, NOW); assert.deepEqual([m.received, m.spent], [0, 0]);
 });
-test("Sol's money is hers: confirmed by hand, never from Randy's accounts", () => {
-  const { s, cash, sol, pay } = base();
-  assert.throws(() => P.record(s, sol, NOW, { account: cash, amount: 1, date: T }), /belongs/);
-  assert.throws(() => P.confirm(s, pay, NOW, 1, T), /Money/);
-  const n = s.txs.length; P.confirm(s, sol, NOW, 150000, T);
-  const m = P.month(s, NOW); assert.deepEqual([m.sol.received, m.randy.received, s.txs.length], [150000, 0, n]);
+test('compartir un ingreso envía nombre y montos, nada más', () => {
+  const us = M.blank('shared'), id = P.share(us, undefined, 'randy', NOW, { name: 'Ingreso', planned: 200000, received: 50000, date: T });
+  assert.equal(P.share(us, id, 'randy', NOW, { name: 'Ingreso', planned: 200000, received: 80000, date: T }), id);
+  const m = P.month(us, NOW); assert.deepEqual([m.expected, m.received, us.txs.length, P.plan(us).lines.length], [200000, 80000, 0, 1]);
+  P.share(us, id, 'randy', next(1), { name: 'Ingreso', planned: 210000, received: 0, date: T });
+  assert.deepEqual([P.month(us, NOW).expected, P.month(us, next(1)).expected, P.month(us, next(2)).expected], [200000, 210000, 0]);
+  assert.deepEqual(Object.keys(P.plan(us).proofs[0]).sort(), ['amount', 'cur', 'date', 'id', 'line', 'month']);
 });
-test('recurring lines carry forward and closed months never change', () => {
-  const { s } = base(), l = P.add(s, 'expense', 'randy', NOW, t('Net', 5000), true);
-  l.from = next(-3); l.terms = { [next(-3)]: t('Net', 5000) };
-  P.edit(l, NOW, t('Net', 7000), true);
-  assert.deepEqual([-3, -1, 0, 6].map((n) => P.termsOn(l, next(n))!.amount), [5000, 5000, 7000, 7000]);
-  P.edit(l, next(2), t('Net', 9000), false);
-  assert.deepEqual([1, 2, 3].map((n) => P.termsOn(l, next(n))!.amount), [7000, 9000, 7000]);
-  P.edit(l, next(-2), t('Net', 1), true);
-  assert.deepEqual([-3, -2, -1, 0].map((n) => P.termsOn(l, next(n))!.amount), [5000, 1, 5000, 7000]);
-  P.remove(s, l, next(1), true);
-  assert.deepEqual([-3, 0, 1, 5].map((n) => Boolean(P.termsOn(l, next(n)))), [true, true, false, false]);
-  const old = P.add(s, 'expense', 'randy', next(-1), t('Old', 1000), true);
-  assert.equal(P.termsOn(old, NOW), null);
-  P.setTarget(s, 'sol', NOW, { savings: 100, investment: 0 }); P.setTarget(s, 'sol', next(-2), { savings: 5, investment: 0 });
-  assert.deepEqual([-2, -1, 0].map((n) => P.targetOn(s, 'sol', next(n)).savings), [5, 0, 0]);
+test('un gasto del hogar pagado con dinero propio no crea deuda ni duplica', () => {
+  const mine = start(), us = M.blank('shared'), h = M.main(us).id, pair = 'p';
+  M.gaveHome(mine.s, { date: T, account: mine.cash, amount: 70000, memo: 'x', pair }); M.spendOwn(us, { entity: h, date: T, category: M.named(us, h, 'expense', 'Vivienda'), amount: 70000, memo: 'Alquiler', cur: 'USD', pair });
+  assert.equal(M.flow(us, h, NOW).expense, 70000); assert.equal(M.flow(mine.s, mine.e, NOW).expense, 0); assert.equal(M.position(mine.s, mine.e).cash, 430000);
+  const p = M.position(us, h); assert.deepEqual([p.netWorth, p.debt, p.toPay], [0, 0, 0]);
+  assert.equal(JSON.stringify(us).includes(mine.cash), false);
 });
-test('a confirmed recurring item in Money fulfils its line by itself', () => {
-  const { s, me, cash } = start(), cat = M.named(s, me, 'expense', 'Housing');
-  s.recurring.push({ id: 'r', dir: 'out', entity: me, name: 'Rent', amount: 20000, account: cash, category: cat, day: 5, from: T, skipped: [] });
-  assert.equal(P.fromMoney(s).length, 1);
-  const l = P.add(s, 'expense', 'randy', NOW, t('Rent', 20000), true, 'r');
-  M.move(s, 'out', { entity: me, date: T, account: cash, category: cat, amount: 21000, memo: '', ref: 'r', month: NOW });
-  const m = P.month(s, NOW); assert.deepEqual([m.rows[0].actual, m.all.paid, m.looseUsd.randy, P.fromMoney(s).length], [21000, 21000, 0, 0]);
-  P.record(s, l, NOW, { account: cash, amount: 100, date: T }); assert.equal(P.month(s, NOW).all.paid, 21100);
+test('lo recurrente sigue adelante y los meses cerrados no cambian', () => {
+  const { s } = base(), l = P.add(s, 'expense', NOW, t('Net', 5000), true); l.from = next(-3); l.terms = { [next(-3)]: t('Net', 5000) };
+  P.edit(l, NOW, t('Net', 7000), true); assert.deepEqual([-3, -1, 0, 6].map((n) => P.termsOn(l, next(n))!.amount), [5000, 5000, 7000, 7000]);
+  P.edit(l, next(-2), t('Net', 1), true); assert.deepEqual([-3, -2, -1, 0].map((n) => P.termsOn(l, next(n))!.amount), [5000, 1, 5000, 7000]);
+  P.remove(s, l, next(1), true); assert.deepEqual([0, 1].map((n) => Boolean(P.termsOn(l, next(n)))), [true, false]);
+  assert.equal(P.termsOn(P.add(s, 'expense', next(-1), t('Viejo', 1), true), NOW), null);
+  P.setTarget(s, next(-2), { savings: 5, investment: 0 }); assert.deepEqual([-2, -1, 0].map((n) => P.targetOn(s, next(n)).savings), [5, 0, 20000]);
 });
-test('pesos and euros plan in their currency and report in dollars', () => {
-  const { s } = start(); M.setRate(s, T, 'DOP', 60, 'x');
-  P.add(s, 'expense', 'shared', NOW, t('Luz', 600000, { cur: 'DOP', split: { mode: 'amount', randy: 150000 } }), true);
-  const m = P.month(s, NOW); assert.deepEqual([m.all.breakEven, m.randy.breakEven, m.sol.breakEven], [10000, 2500, 7500]);
+test('un plan con división anterior se convierte sin perder el original ni cargar lo de Sol', () => {
+  const old: any = { lines: [{ id: 'a', kind: 'expense', owner: 'shared', from: NOW, skip: [], only: {}, terms: { [NOW]: { name: 'Renta', amount: 100, cur: 'USD', category: 'x', payer: 'randy', split: { mode: 'percent', randy: 50 } } } }, { id: 'b', kind: 'expense', owner: 'sol', from: NOW, skip: [], only: {}, terms: { [NOW]: { name: 'Sol', amount: 7, cur: 'USD', category: 'x' } } }], proofs: [{ id: 'q', line: 'b', month: NOW, amount: 7, cur: 'USD', date: T }], targets: { randy: { [NOW]: { savings: 3, investment: 0 } }, sol: {} }, share: 50 };
+  const s = M.blank('personal'); s.planner = JSON.parse(JSON.stringify(old)); P.ready(s);
+  const m = P.month(s, NOW); assert.deepEqual([m.min, m.savings, P.plan(s).lines.length, P.plan(s).proofs.length], [100, 3, 1, 0]);
+  assert.deepEqual(P.plan(s).old, old); assert.equal(JSON.stringify(P.plan(s).lines).includes('split'), false);
+  const again = JSON.stringify(s.planner); P.ready(s); assert.equal(JSON.stringify(s.planner), again);
 });
-test('bad plans are refused, older workspaces still open', () => {
-  const { s } = start(), sp = (mode: any, randy: number) => () => P.add(s, 'expense', 'shared', NOW, t('x', 100, { split: { mode, randy } }), true);
-  assert.throws(sp('percent', 101)); assert.throws(sp('amount', 101)); assert.throws(() => P.add(s, 'income', 'shared', NOW, t('x', 1), true)); assert.throws(() => P.add(s, 'expense', 'sol', NOW, t('x', 0), true));
-  delete s.planner; const old = JSON.parse(JSON.stringify(s));
-  assert.equal(P.month(M.check(old), NOW).all.breakEven, 0);
-  assert.ok(P.sound(P.empty())); assert.ok(!P.sound({ lines: [{}] }));
+test('pesos y euros se planifican en su moneda y se reportan en dólares', () => {
+  const { s } = start(); M.setRate(s, T, 'DOP', 60, 'x'); P.add(s, 'expense', NOW, t('Luz', 600000, { cur: 'DOP' }), true); assert.equal(P.month(s, NOW).min, 10000);
+});
+test('el cierre conserva cada versión y pide motivo para corregir', () => {
+  const { s, spend } = start(), m = next(-1), d = m + '-10'; spend(1000, d);
+  assert.throws(() => R.close(s, NOW, 'randy'), /termina/); R.close(s, m, 'randy'); assert.equal(R.drifted(s, m), false);
+  spend(500, d); assert.equal(R.drifted(s, m), true); assert.throws(() => R.close(s, m, 'randy'), /motivo/); R.close(s, m, 'sol', 'Faltaba un gasto');
+  const c = R.closing(s, m)!; assert.deepEqual(c.versions.map((v) => v.data.expense), [1000, 1500]); assert.equal(R.drifted(s, m), false);
+});
+test('las metas de dinero leen lo real y las demás avanzan a mano', () => {
+  const { s, e } = start(), a: A.Aim = { id: 'a', title: 'x', category: 'x', priority: 'Alta', kind: 'money', metric: 'cash', base: 0, target: 1000000, history: [], created: T };
+  assert.equal(A.state(s, a).progress, 0.5);
+  s.bills.push({ id: 'b', dir: 'in', entity: e, contact: '', memo: '', amount: 900000, cur: 'USD', issued: T, due: T }); assert.equal(A.state(s, a).progress, 0.5);
+  const b: A.Aim = { ...a, kind: 'count', metric: undefined, base: 85, target: 70 }; assert.equal(A.state(s, b).label, 'Por empezar'); A.setValue(b, 77.5); A.setValue(b, 77.5); assert.deepEqual([A.state(s, b).progress, b.history.length], [0.5, 1]);
+});
+test('lo comprometido suma pagos y mínimos próximos', () => {
+  const { s, e } = start(); s.bills.push({ id: 'b', dir: 'out', entity: e, contact: '', memo: '', amount: 5000, cur: 'USD', issued: T, due: M.addDays(T, 5) }, { id: 'c', dir: 'out', entity: e, contact: '', memo: '', amount: 9000, cur: 'USD', issued: T, due: M.addDays(T, 50) });
+  assert.equal(M.committed(s, e), 5000);
 });

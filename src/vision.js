@@ -1,3 +1,4 @@
+import { today as zoned } from './model.ts';
 /* Vision Board, carried over from the original index.html. The screens and
    rules are the same; only where the data comes from changed. Personal figures
    come from the workspace, never from this file. */
@@ -5,9 +6,13 @@ const IMG = Object.fromEntries(
   Object.entries(import.meta.glob('./img/*', { eager: true, query: '?url', import: 'default' }))
     .map(([path, url]) => [path.split('/').pop().split('.')[0], url]));
 
-const BRAND = { name: 'FREEDOM MISSION', line: 'Build the life.', logo: IMG.freedommission };
+/** Today in the person's time zone, as a local date. */
+const nowDate = () => { const [y, m, d] = zoned().split('-').map(Number); return new Date(y, m - 1, d); };
+
+const BRAND = { name: 'FREEDOM MISSION', line: 'Construye tu vida.', logo: IMG.freedommission };
 
 let MONEY, POSITION, ROADMAP, GOALS, PROTECT, BUSINESSES, VISION, STANDARD;
+/** @type {{days: any, challenge: any}} */
 let record = { days: {}, challenge: null };
 let onDay = () => {};
 
@@ -67,19 +72,19 @@ function clamp01(n) {
 }
 
 function esc(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+  return String(own(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;')
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
 function dayKey(d) {
-  d = d || new Date();
+  d = d || nowDate();
   return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
 }
 
 function weekKeys() {
-  var now = new Date();
+  var now = nowDate();
   var since = (now.getDay() + 6) % 7;   // days since Monday
   var out = [];
   for (var i = 0; i <= since; i++) {
@@ -215,7 +220,7 @@ function challenge() {
   function prev(d) {
     return new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
   }
-  var d = new Date();
+  var d = nowDate();
   var todayE = all[dayKey(d)];
   if (isSunday(d) || !(todayE && todayE.saved)) d = prev(d);
   var streak = 0;
@@ -248,8 +253,8 @@ function bar(value, accent) {
 
 function stat(m) {
   var pr = positionProgress(m);
-  var pctLabel = pct(pr) + (m.verb ? ' ' + m.verb : '');
-  var targetLabel = 'Target ' + money(m.target, true) + (m.targetSuffix || '');
+  var pctLabel = pct(pr) + (m.verb ? ' ' + own(m.verb) : '');
+  var targetLabel = 'Meta ' + money(m.target, true) + own(m.targetSuffix || '');
   return '<div class="card stat"><span class="label">' + esc(m.label) + '</span>' +
     '<div><div class="num">' + money(m.value) + '</div>' +
     '<div style="margin-top:14px">' + bar(pr, true) + '</div>' +
@@ -356,7 +361,7 @@ function wealthParts() {
           '<div class="goal-over">' +
           '<div style="font-size:21px;font-weight:500;letter-spacing:-0.025em">' +
           esc(g.name) + '</div>' +
-          '<div class="kicker" style="margin-top:9px">Target ' + money(g.price) +
+          '<div class="kicker" style="margin-top:9px">Meta ' + money(g.price) +
           (g.priceNote ? ' ' + esc(g.priceNote) : '') + '</div>' +
           '</div>'
       }) +
@@ -365,10 +370,10 @@ function wealthParts() {
         ? '<p class="muted" style="margin:0 0 16px;font-size:13.5px;line-height:1.45">' +
           esc(g.purpose) + '</p>'
         : '') +
-      '<div class="label" style="margin-bottom:14px">Unlock requirements</div>' +
+      '<div class="label" style="margin-bottom:14px">Requisitos para desbloquear</div>' +
       '<ul class="unlock">' + g.unlock.map(function (u) {
         return '<li class="' + (u.met ? 'met' : '') + '"><i class="dot"></i><span>' + esc(u.text) +
-          (u.met ? '<span class="sr"> (met)</span>' : '') + '</span></li>';
+          (u.met ? '<span class="sr"> (cumplido)</span>' : '') + '</span></li>';
       }).join('') + '</ul>' + (g.foot || '') + '</div></div></div>';
   }).join('');
 
@@ -384,9 +389,9 @@ function visionValue(g, v) {
 }
 
 var VISION_STATUS = {
-  not_started: 'Not started',
-  in_progress: 'In progress',
-  completed: 'Completed'
+  not_started: 'Por empezar',
+  in_progress: 'En progreso',
+  completed: 'Lograda'
 };
 
 function visionStatus(g) {
@@ -416,7 +421,7 @@ function visionProgress(g) {
 }
 
 function todayLabel() {
-  return new Date().toLocaleDateString('en-GB',
+  return nowDate().toLocaleDateString('es-DO',
     { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
@@ -448,19 +453,19 @@ function standardCard() {
   // Saving an unfinished day is allowed — it just files as incomplete and
   // breaks the streak, rather than being silently lost.
   var btn = !day.saved
-    ? '<button class="std-done" data-save="1">Done</button>'
+    ? '<button class="std-done" data-save="1">Listo</button>'
     : t.full
-      ? '<button class="std-done saved" data-save="1">Day completed</button>'
-      : '<button class="std-done partial" data-save="1">Day saved \u00b7 Incomplete</button>';
+      ? '<button class="std-done saved" data-save="1">Día completado</button>'
+      : '<button class="std-done partial" data-save="1">Día guardado \u00b7 Incompleto</button>';
 
   return '<div class="card card-lg" id="std">' + rows +
     '<div class="std-foot">' +
     '<div class="row-between" style="align-items:baseline">' +
-    '<span class="label">Today</span>' +
+    '<span class="label">Hoy</span>' +
     '<span class="num-sm">' + t.done +
     '<span class="faint"> / ' + t.eligible + '</span></span></div>' +
     '<div class="row-between" style="margin-top:9px;align-items:baseline">' +
-    '<span class="kicker">This week</span>' +
+    '<span class="kicker">Esta semana</span>' +
     '<span class="kicker">' + wDone + ' / ' + wEligible + '</span></div>' +
     btn +
     '</div></div>';
@@ -486,21 +491,21 @@ function missionMapCard() {
 
   return '<div class="card card-lg" id="missionmap">' +
     '<div class="row-between" style="margin-bottom:20px;align-items:baseline">' +
-    '<span class="kicker">' + m.total + ' days</span>' +
-    '<span class="kicker">Finish the year with evidence.</span></div>' +
+    '<span class="kicker">' + m.total + ' días</span>' +
+    '<span class="kicker">Termina el año con evidencia.</span></div>' +
     '<div class="mm-grid">' + dots + '</div>' +
     '<div class="mm-legend">' +
-    '<span><i class="k-exec"></i>Executed</span>' +
-    '<span><i class="k-rec"></i>Recovery</span>' +
-    '<span><i class="k-off"></i>Missed / future</span>' +
+    '<span><i class="k-exec"></i>Cumplido</span>' +
+    '<span><i class="k-rec"></i>Descanso</span>' +
+    '<span><i class="k-off"></i>Sin cumplir o futuro</span>' +
     '</div>' +
     '<div class="mm-sum">' +
-    cell('Completed', c.completed +
+    cell('Cumplidos', c.completed +
       '<span class="faint" style="font-size:12px"> / ' + m.eligible + '</span>') +
-    cell('Missed', String(c.missed)) +
-    cell('Current streak', c.streak +
+    cell('Sin cumplir', String(c.missed)) +
+    cell('Racha', c.streak +
       '<span class="faint" style="font-size:12px"> ' +
-      (c.streak === 1 ? 'day' : 'days') + '</span>') +
+      (c.streak === 1 ? 'día' : 'días') + '</span>') +
     '</div></div>';
 }
 
@@ -526,7 +531,7 @@ function screenLife() {
 
     var reading = g.reading
       ? '<div class="reading">' +
-        '<div class="label">Currently reading</div>' +
+        '<div class="label">Leyendo ahora</div>' +
         '<div class="r-title">' + esc(g.reading.title) + '</div>' +
         '<div class="kicker">' + esc(g.reading.status) + '</div></div>'
       : '';
@@ -534,8 +539,8 @@ function screenLife() {
     var body = g.kind === 'status'
       ? ''
       : '<div class="divided">' +
-        kv('Current', visionValue(g, g.current)) +
-        kv('Target', visionValue(g, g.target)) +
+        kv('Actual', visionValue(g, g.current)) +
+        kv('Meta', visionValue(g, g.target)) +
         '</div>' +
         (p === null ? '' : '<div style="margin-top:16px">' + bar(p, true) + '</div>') +
         reading;
@@ -562,18 +567,18 @@ function screenLife() {
     PROTECT.map(function (p) {
       return '<div class="line"><span class="n">' + esc(p.name) + '</span>' +
         '<span class="a">' + money(p.monthly) +
-        '<span class="faint" style="font-size:12px"> / mo</span></span></div>';
+        '<span class="faint" style="font-size:12px"> / mes</span></span></div>';
     }).join('') +
-    '<div class="line total"><span class="n">Total target</span>' +
+    '<div class="line total"><span class="n">Total</span>' +
     '<span class="a">' + money(total) +
-    '<span class="faint" style="font-size:13px"> / mo</span></span></div>' +
+    '<span class="faint" style="font-size:13px"> / mes</span></span></div>' +
     '</div>';
 
   return '<div class="scroll">' +
-    '<header class="screen-head"><h1 class="screen-title">Life</h1>' +
-    '<div class="brand-sub"><span class="kicker">12 month vision</span></div></header>' +
+    '<header class="screen-head"><h1 class="screen-title">Vida</h1>' +
+    '<div class="brand-sub"><span class="kicker">Visión a 12 meses</span></div></header>' +
     '<div class="stack">' + cards + '</div>' +
-    section('Protect') + protect +
+    section('Proteger') + protect +
     '</div>';
 }
 
@@ -603,7 +608,7 @@ function currentMilestone(b) {
   for (var i = 0; i < b.milestones.length; i++) {
     if (!milestoneDone(b.milestones[i], b.value)) return b.milestones[i].name;
   }
-  return 'Complete';
+  return 'Completo';
 }
 
 function screenBusiness() {
@@ -624,7 +629,7 @@ function screenBusiness() {
     return '<div class="card card-lg">' +
       logo(b) +
 
-      '<div class="label" style="margin-top:22px">Primary mission</div>' +
+      '<div class="label" style="margin-top:22px">Misión principal</div>' +
       '<div style="font-size:19px;font-weight:500;letter-spacing:-0.02em;margin-top:9px">' +
       esc(b.mission) + '</div>' +
       (b.countLabel
@@ -641,7 +646,7 @@ function screenBusiness() {
       '<div class="divided" style="margin-top:28px">' +
       (b.showCurrentMilestone === false
         ? ''
-        : kv('Current milestone', esc(currentMilestone(b)))) +
+        : kv('Hito actual', esc(currentMilestone(b)))) +
       b.money.map(function (m) {
         return kv(m.label, money(m.value) + (m.suffix
           ? '<span class="faint" style="font-size:12px"> ' + esc(m.suffix) + '</span>'
@@ -651,18 +656,32 @@ function screenBusiness() {
 
       '<div style="margin-top:20px">' +
       '<div class="label" style="margin-bottom:9px">' +
-      esc(b.nextLabel || 'Next action') + '</div>' +
+      esc(b.nextLabel || 'Siguiente acción') + '</div>' +
       action(b.action) + '</div>' +
       '</div>';
   }).join('');
 
   return '<div class="scroll">' +
     '<header class="screen-head">' +
-    '<h1 class="brand-title">BUSINESS</h1>' +
-    '<div class="brand-sub"><span class="kicker">Build the engines.</span></div>' +
+    '<h1 class="brand-title">Negocios</h1>' +
+    '<div class="brand-sub"><span class="kicker">Construye los motores.</span></div>' +
     '</header>' +
     '<div class="stack">' + cards + '</div></div>';
 }
+
+/** The period the mission map is drawing. */
+export const windowOf = () => (record.challenge || { start: "", end: "" });
+
+/* The original board was written in English; these are its own texts. */
+const OWN = {
+  'Monthly Income': 'Ingreso mensual', Books: 'Libros', Body: 'Cuerpo', 'Family Experience': 'Experiencia familiar', '/ month': '/ mes', '/ mo': '/ mes', 'in 12 months': 'en 12 meses', 'In progress': 'En progreso', 'Take Parents on 1 Major Trip': 'Llevar a mis padres a un gran viaje',
+  'First 10 Clients': 'Primeros 10 clientes', 'First 10 Paid Subscribers': 'Primeros 10 suscriptores pagos', '4 Profitable Events / 12 Months': '4 eventos rentables en 12 meses', 'Events completed': 'Eventos completados', Revenue: 'Ingresos', 'Total revenue': 'Ingresos totales', 'Total profit': 'Ganancia total', MRR: 'Ingreso recurrente',
+  'Launch Sales': 'Lanzar ventas', '1st Client': '1.er cliente', '5 Clients': '5 clientes', '10 Clients': '10 clientes', 'V1 Live': 'V1 en vivo', '1st Paid Subscriber': '1.er suscriptor', '5 Paid Subscribers': '5 suscriptores', '10 Paid Subscribers': '10 suscriptores', 'Event 1': 'Evento 1', 'Event 2': 'Evento 2', 'Event 3': 'Evento 3', 'Event 4': 'Evento 4',
+  'Next event': 'Próximo evento', Placeholder: 'Por definir', 'Contact 10 qualified prospects': 'Contactar 10 prospectos calificados', 'Record remaining exercise videos': 'Grabar los videos de ejercicios que faltan', "Dad's First Car": 'El primer auto de papá', 'Family mission': 'Misión familiar', 'Buy my father his first car.': 'Comprarle a mi padre su primer auto.', cash: 'en efectivo',
+  'Consumer Debt = $0': 'Deuda de consumo en $0', '$6,000 fully saved in cash': '$6,000 ahorrados en efectivo', 'Emergency cash remains intact': 'El fondo de emergencia queda intacto', 'No financing': 'Sin financiamiento', 'Purchase must not reduce business operating capital': 'La compra no reduce el capital de los negocios', '$100,000 Net Worth': 'Patrimonio de $100,000', '$50,000 Liquid Net Worth': 'Patrimonio líquido de $50,000', '$0 Consumer Debt': 'Deuda de consumo en $0', 'Purchase 100% Cash': 'Compra 100% en efectivo', '$300,000 Net Worth': 'Patrimonio de $300,000', '$100,000+ Liquid Net Worth': 'Patrimonio líquido de $100,000 o más', 'Emergency Reserve Complete': 'Reserva de emergencia completa', 'Business Capital Untouched': 'Capital de los negocios intacto',
+  'My Life': 'Mi vida', Parents: 'Padres', Daughter: 'Hija', Sister: 'Hermana', 'Future wealth': 'Riqueza futura', 'Current income': 'Ingreso actual', Train: 'Entrenar', 'Physical capacity': 'Capacidad física', Read: 'Leer', Knowledge: 'Conocimiento', Mindset: 'Mentalidad', 'Mental clarity': 'Claridad mental', 'Net Worth': 'Patrimonio', 'Liquid Net Worth': 'Patrimonio líquido', Debt: 'Deuda', cleared: 'pagada', '/mo': '/mes'
+};
+export const own = (x) => (Object.hasOwn(OWN, x) ? OWN[x] : x);
 
 export { BRAND, brandMark, challenge, cycleStandard, dayTally, esc, missionMapCard, pct, photo, refreshStandard,
   screenBusiness, screenLife, section, standardCard, standardDay, todayLabel, toggleSaved, wealthParts };

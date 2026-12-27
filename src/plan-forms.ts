@@ -1,163 +1,126 @@
-/* Forms for the Planner. */
+/* Forms for the monthly plan. */
 import * as M from './model.ts';
 import * as P from './planner.ts';
 import { btn, cash, cents, day, monthName, plain, rows, type Field, type Form, type Values } from './ui.ts';
-import { keepRates, rateFields } from './forms.ts';
+import { curOf, keepRates, payOptions, rateFields, spend } from './forms.ts';
 import { pv } from './plan-screen.ts';
+import { ctx, now, ours } from './ctx.ts';
 
-let s: M.State;
-export const use = (state: M.State) => { s = state; };
-const NEW = '+';
-const WHO: [string, string][] = [['randy', 'Randy'], ['sol', 'Sol']];
-const find = (id: string) => P.plan(s).lines.find((l) => l.id === id)!;
+const NEW = '+', { es } = M, s = () => now();
+const find = (id: string) => P.plan(s()).lines.find((l) => l.id === id)!;
 const past = () => pv.month < M.today().slice(0, 7);
+const LEVELS: [string, string][] = [['min', 'Indispensable'], ['life', 'Estilo de vida']];
+const LATER: [string, string][] = [['later', 'Este mes y los siguientes'], ['only', 'Solo este mes']];
 
 function categories(kind: P.Line['kind']): [string, string][] {
-  const home = new Set(s.entities.filter((e) => e.kind !== 'business').map((e) => e.id));
-  const used = P.plan(s).lines.filter((l) => l.kind === kind).flatMap((l) => Object.values(l.terms).map((t) => t.category));
-  const names = [...new Set([...s.accounts.filter((a) => a.cls === kind && home.has(a.entity)).map((a) => a.name), ...used])].filter((n) => !n.startsWith('Contribution')).sort((a, b) => a.localeCompare(b));
-  return [...names.map((n) => [n, n] as [string, string]), [NEW, '+ New category']];
+  const home = new Set(s().entities.filter((e) => e.kind !== 'business').map((e) => e.id)), used = P.plan(s()).lines.filter((l) => l.kind === kind).flatMap((l) => Object.values(l.terms).map((t) => t.category));
+  const names = [...new Set([...s().accounts.filter((a) => a.cls === kind && home.has(a.entity)).map((a) => es(a.name)), ...used.map(es)])].sort((a, b) => a.localeCompare(b));
+  return [...names.map((n) => [n, n] as [string, string]), [NEW, '+ Nueva categoría']];
 }
-const fields = (v: Values, kind: P.Line['kind'], owner: P.Owner): Field[] => [
-  { n: 'amount', label: kind === 'income' ? 'Expected amount' : 'Planned amount', t: 'money' },
-  { n: 'name', label: 'Name' }, { n: 'cur', label: 'Currency', t: 'select', o: M.CURS.map((c) => [c, c]), v: 'USD' }, ...rateFields([(v.cur || 'USD') as M.Cur], M.today()),
-  { n: 'category', label: 'Category', t: 'select', o: categories(kind) }, ...(v.category === NEW ? [{ n: 'categoryNew', label: 'New category' } as Field] : []),
-  { n: 'day', label: 'Day of the month', t: 'number', opt: true },
-  ...(owner === 'shared' ? [
-    { n: 'payer', label: 'Who pays it', t: 'select', opt: true, o: WHO } as Field,
-    { n: 'mode', label: 'Split by', t: 'select', o: [['percent', 'Percent'], ['amount', 'Amount']], v: 'percent' } as Field,
-    { n: 'part', label: v.mode === 'amount' ? `Randy covers (${v.cur || 'USD'})` : 'Randy covers (%)', t: 'number', v: P.plan(s).share === null ? undefined : v.mode === 'amount' ? undefined : String(P.plan(s).share), hint: 'Sol covers the rest' } as Field] : [])
-];
-function termsOf(v: Values, owner: P.Owner): P.Terms {
+const fields = (v: Values, kind: P.Line['kind']): Field[] => [
+  { n: 'amount', label: kind === 'income' ? 'Ingreso proyectado' : 'Presupuesto', t: 'money' }, { n: 'name', label: 'Nombre' },
+  ...(kind === 'expense' ? [{ n: 'level', label: 'Nivel', t: 'seg', o: LEVELS, v: 'min' } as Field] : []),
+  { n: 'cur', label: 'Moneda', t: 'select', o: M.CURS.map((c) => [c, c]), v: 'USD' }, ...rateFields([(v.cur || 'USD') as M.Cur], M.today()),
+  { n: 'category', label: 'Categoría', t: 'select', o: categories(kind) }, ...(v.category === NEW ? [{ n: 'categoryNew', label: 'Nombre de la categoría' } as Field] : []), { n: 'day', label: 'Día del mes', t: 'number', opt: true }];
+function termsOf(v: Values, kind: P.Line['kind']): P.Terms {
   const amount = cents(v.amount), category = v.category === NEW ? v.categoryNew?.trim() : v.category;
-  if (!category) throw new Error('Choose a category');
+  if (!category) throw new Error('Elige una categoría');
   keepRates(v, [v.cur as M.Cur], M.today());
-  const n = Number(v.part);
-  if (owner === 'shared' && (!v.part?.trim() || !(n >= 0))) throw new Error('Enter what Randy covers');
-  return { name: (v.name ?? '').trim(), amount, cur: v.cur as M.Cur, category, ...(v.day ? { day: Number(v.day) } : {}),
-    ...(owner === 'shared' ? { ...(v.payer ? { payer: v.payer as P.Who } : {}), split: v.mode === 'amount' ? { mode: 'amount', randy: cents(v.part, 'part') } : { mode: 'percent', randy: n } } : {}) };
+  return { name: (v.name ?? '').trim(), amount, cur: v.cur as M.Cur, category, ...(v.day ? { day: Number(v.day) } : {}), ...(kind === 'expense' ? { level: v.level as P.Level } : {}) };
 }
-
-export function add(kind: P.Line['kind'], owner: P.Owner): Form {
+export function add(kind: P.Line['kind'], level = 'min'): Form {
   return {
-    title: kind === 'income' ? 'New income' : 'New expense', what: 'Added to the plan', button: 'Add to the plan', values: { owner, cur: 'USD' },
-    fields: (v) => [...fields(v, kind, v.owner as P.Owner),
-      { n: 'owner', label: kind === 'income' ? 'Whose income' : 'Whose expense', t: 'select', o: kind === 'income' ? WHO : [...WHO, ['shared', 'Shared household']] },
-      past() ? { n: 'x', label: `Only for ${monthName(pv.month)}, because that month is closed.`, t: 'note' } : { n: 'every', label: 'Repeats every month', t: 'check', v: '1' }],
-    submit: (v) => { P.add(s, kind, v.owner as P.Owner, pv.month, termsOf(v, v.owner as P.Owner), Boolean(v.every)); }
+    title: kind === 'income' ? 'Nuevo ingreso' : 'Nuevo gasto', what: 'Agregado al plan', button: 'Agregar al plan', values: { cur: 'USD', every: '1', level: level || 'min' },
+    fields: (v) => [...fields(v, kind), past() ? { n: 'x', label: `Solo para ${monthName(pv.month)}, porque ese mes ya cerró.`, t: 'note' } : { n: 'every', label: 'Se repite cada mes', t: 'check' }, ...(past() || v.every ? [] : [{ n: 'y', label: kind === 'expense' ? 'Quedará como gasto extraordinario de este mes.' : 'Quedará solo en este mes.', t: 'note' } as Field])],
+    submit: (v) => { P.add(s(), kind, pv.month, termsOf(v, kind), Boolean(v.every)); }
   };
 }
-
-const LATER: [string, string][] = [['later', 'This and later months'], ['only', 'This month only']];
 export function line(id: string): Form {
-  const l = find(id), t = P.termsOn(l, pv.month)!, got = P.done(s, l, pv.month), sum = got.reduce((n, d) => n + d.usd, 0), many = P.repeats(l) && !past();
-  const open = pv.month <= M.today().slice(0, 7), said = l.kind === 'income' ? 'Received' : 'Paid';
+  const l = find(id), t = P.termsOn(l, pv.month)!, got = P.done(s(), l, pv.month), sum = got.reduce((n, d) => n + d.usd, 0), many = P.repeats(l) && !past() && !l.by, open = pv.month <= M.today().slice(0, 7), inn = l.kind === 'income', theirs = l.by && l.by !== ctx.me;
   return {
-    title: t.name, button: 'Save changes', what: 'Plan updated',
-    values: { amount: plain(t.amount), name: t.name, cur: t.cur, category: t.category, day: String(t.day ?? ''), payer: t.payer ?? '', mode: t.split?.mode ?? 'percent', part: t.split ? (t.split.mode === 'amount' ? String(t.split.randy / 100) : String(t.split.randy)) : '' },
-    fields: (v) => [...fields(v, l.kind, l.owner), ...(many ? [{ n: 'scope', label: 'Apply to', t: 'select', o: LATER, v: 'later' } as Field] : [])],
-    submit: (v) => P.edit(l, pv.month, termsOf(v, l.owner), many && v.scope !== 'only'),
-    extra: () => `<div class="more"><span class="label">${said} in ${monthName(pv.month)}: ${cash(sum)}</span>
-      ${rows(got.map((d) => ({ title: d.tx ? d.tx.memo || d.tx.kind : 'Confirmed by hand', sub: `${day(d.date)}${d.tx ? ' · Money' : ''}`, value: cash(d.usd), act: d.tx ? 'tx' : undefined, id: d.tx?.id, side: d.proof ? btn('plan-unlink', d.tx ? 'Unlink' : 'Remove', d.proof.id) : '' })), open ? `Nothing ${said.toLowerCase()} yet.` : 'This month has not started.')}
-      <div>${open ? btn('plan-link', 'Link from Money', id) + btn('plan-record', 'Record in Money', id) + (P.byHand(l, t) ? btn('plan-confirm', 'Confirm by hand', id) : '') : ''}${btn('plan-remove', 'Remove', id)}</div></div>`
+    title: t.name, button: 'Guardar cambios', what: 'Plan actualizado',
+    values: { amount: plain(t.amount), name: t.name, cur: t.cur, category: es(t.category), day: String(t.day ?? ''), level: t.level ?? 'min' },
+    fields: (v) => l.by ? [{ n: 'x', label: `${theirs ? 'Tu pareja compartió' : 'Compartiste'} este ingreso: ${cash(t.amount)} proyectados y ${cash(sum)} recibidos en ${monthName(pv.month)}. ${theirs ? 'Solo quien lo comparte puede cambiarlo.' : 'Cámbialo desde tu Planificador personal.'}`, t: 'note' }]
+      : [...fields(v, l.kind), ...(many ? [{ n: 'scope', label: 'Aplicar a', t: 'select', o: LATER, v: 'later' } as Field] : [])],
+    submit: l.by ? undefined : (v) => P.edit(l, pv.month, termsOf(v, l.kind), many && v.scope !== 'only'),
+    extra: () => l.by ? (theirs ? '' : `<div class="more"><div>${btn('plan-remove', 'Dejar de compartir', id)}</div></div>`) : `<div class="more"><span class="label">${inn ? 'Recibido' : 'Pagado'} en ${monthName(pv.month)}: ${cash(sum)}</span>
+      ${rows(got.map((d) => ({ title: d.tx ? es(d.tx.memo || d.tx.kind) : 'Declarado', sub: `${day(d.date)}${d.tx ? ' · Dinero' : ''}`, value: cash(d.usd), act: d.tx ? 'tx' : undefined, id: d.tx?.id, side: d.proof ? btn('plan-unlink', 'Desvincular', d.proof.id) : '' })), open ? 'Nada todavía.' : 'Este mes no ha empezado.')}
+      <div>${open ? btn('plan-record', 'Registrar en Dinero', id) + btn('plan-link', 'Vincular de Dinero', id) : ''}${inn && !ours() ? btn('plan-share', l.sharedAs ? 'Actualizar en pareja' : 'Compartir en pareja', id) : ''}${btn('plan-remove', 'Quitar', id)}</div></div>`
   };
 }
 export function remove(id: string): Form {
   const l = find(id), t = P.termsOn(l, pv.month)!, many = P.repeats(l) && !past();
-  return {
-    title: `Remove ${t.name}?`, button: 'Remove', what: 'Removed from the plan',
-    fields: () => [...(many ? [{ n: 'scope', label: 'Remove from', t: 'select', o: LATER, v: 'later' } as Field] : []), { n: 'x', label: 'Earlier months keep it. Movements recorded in Money are not deleted.', t: 'note' }],
-    submit: (v) => P.remove(s, l, pv.month, many && v.scope !== 'only')
-  };
+  return { title: `¿Quitar ${t.name}?`, button: 'Quitar', what: 'Quitado del plan', values: {},
+    fields: () => [...(many ? [{ n: 'scope', label: 'Quitar de', t: 'select', o: LATER, v: 'later' } as Field] : []), { n: 'x', label: 'Los meses anteriores lo conservan. Los movimientos de Dinero no se borran.', t: 'note' }], submit: (v) => P.remove(s(), l, pv.month, many && v.scope !== 'only') };
 }
 export function link(id: string): Form {
-  const l = find(id), list = P.candidates(s, l, pv.month);
-  return {
-    title: 'Link from Money', fields: () => [{ n: 'x', label: 'Choose the movement that matches. It is linked, not copied.', t: 'note' }],
-    extra: () => `<div class="more">${rows(list.slice(0, 30).map((t) => ({ title: t.memo || t.kind, sub: `${day(t.date)} · ${M.entity(s, t.entity).name}`, value: cash(P.moved(s, t, l.kind)), act: 'plan-pick', id: `${id}|${t.id}` })), 'No movements left to link around this month.')}</div>`
-  };
+  const l = find(id), list = P.candidates(s(), l, pv.month);
+  return { title: 'Vincular de Dinero', values: {}, fields: () => [{ n: 'x', label: 'Elige el movimiento que corresponde. Se vincula, no se copia.', t: 'note' }],
+    extra: () => `<div class="more">${rows(list.slice(0, 30).map((t) => ({ title: es(t.memo || t.kind), sub: day(t.date), value: cash(P.moved(s(), t, l.kind)), act: 'plan-pick', id: `${id}|${t.id}` })), 'No quedan movimientos por vincular cerca de este mes.')}</div>` };
 }
 export function record(id: string): Form {
-  const l = find(id), t = P.termsOn(l, pv.month)!, ok = P.places(l), left = Math.max(0, t.amount - (t.cur === 'USD' ? P.done(s, l, pv.month).reduce((n, d) => n + d.usd, 0) : 0));
+  const l = find(id), t = P.termsOn(l, pv.month)!, inn = l.kind === 'income';
   return {
-    title: t.name, button: 'Record in Money', what: 'Recorded in Money', values: { amount: plain(left || t.amount), date: M.today() },
+    title: t.name, button: 'Registrar en Dinero', what: 'Registrado en Dinero', values: { amount: plain(t.amount), date: M.today() },
     fields: (v) => {
-      const o = s.accounts.filter((a) => ok.includes(M.entity(s, a.entity).kind) && (M.isCash(a) || (l.kind === 'expense' && a.sub === 'card'))).map((a) => [a.id, `${M.entity(s, a.entity).name} · ${a.name}${a.cur === 'USD' ? '' : ` (${a.cur})`}`] as [string, string]);
-      if (!o.length) return [{ n: 'x', label: `Add a ${ok.map((k) => (k === 'family' ? 'Family' : 'Personal')).join(' or ')} account in Money first.${P.byHand(l, t) ? ' Or confirm it by hand.' : ''}`, t: 'note' }];
-      if (!v.account) v.account = (s.accounts.find((a) => o.some(([k]) => k === a.id) && a.cur === t.cur) ?? { id: o[0][0] }).id;
-      const cur = M.account(s, v.account).cur;
-      return [{ n: 'amount', label: `Amount in ${cur}`, t: 'money' }, { n: 'account', label: l.kind === 'income' ? 'Received in' : 'Paid from', t: 'select', o }, { n: 'date', label: 'Date', t: 'date', max: M.today() }, ...rateFields([cur], v.date || M.today()), { n: 'x', label: `One movement in Money, under ${t.category}, already linked to your plan.`, t: 'note' }];
+      const o: [string, string][] = [...(inn ? [] : payOptions()), ...s().accounts.filter((a) => M.entity(s(), a.entity).kind !== 'business' && (M.isCash(a) || (!inn && a.sub === 'card'))).map((a) => [a.id, `${es(a.name)}${a.cur === 'USD' ? '' : ` (${a.cur})`}`] as [string, string])];
+      if (!o.length) return [{ n: 'x', label: 'Primero agrega una cuenta en Dinero.', t: 'note' }];
+      if (!v.account) v.account = (o.find(([k]) => curOf(k, t.cur) === t.cur) ?? o[0])[0];
+      const cur = curOf(v.account, t.cur);
+      return [{ n: 'amount', label: `Monto en ${cur}`, t: 'money' }, { n: 'account', label: inn ? 'Entró en' : 'Pagado con', t: 'select', o }, { n: 'date', label: 'Fecha', t: 'date', max: M.today() }, ...rateFields([cur], v.date || M.today()), { n: 'x', label: `Es un solo movimiento en Dinero, en ${es(t.category)}, ya vinculado al plan.`, t: 'note' }];
     },
     submit: (v) => {
-      if (!v.account) throw new Error('Add an account first');
-      keepRates(v, [M.account(s, v.account).cur], v.date);
-      P.record(s, l, pv.month, { account: v.account, amount: cents(v.amount), date: v.date });
+      if (!v.account) throw new Error('Primero agrega una cuenta');
+      const cur = curOf(v.account, t.cur), amount = cents(v.amount); keepRates(v, [cur], v.date);
+      if (v.account !== 'own' && !v.account.startsWith('mine:')) { P.record(s(), l, pv.month, { account: v.account, amount, date: v.date }); return; }
+      const e = M.main(s()).id, tx = spend({ entity: e, date: v.date, account: v.account, category: M.named(s(), e, 'expense', t.category), amount, memo: t.name, cur });
+      P.plan(s()).proofs.push({ id: M.uid(), line: id, month: pv.month, tx: tx.id });
     }
   };
 }
-export function confirm(id: string): Form {
-  const l = find(id), t = P.termsOn(l, pv.month)!;
+/** The only door from a private plan to the household: a name, an amount and what arrived. */
+export function share(id: string): Form {
+  const l = find(id), t = P.termsOn(l, pv.month)!, usd = M.toUsd(s(), t.amount, t.cur), got = P.done(s(), l, pv.month).reduce((n, d) => n + d.usd, 0);
   return {
-    title: t.name, button: 'Confirm', what: 'Confirmed in the plan', values: { amount: plain(t.amount), date: M.today() },
-    fields: () => [{ n: 'amount', label: `Amount in ${t.cur}`, t: 'money' }, { n: 'date', label: 'Date', t: 'date', max: M.today() }, { n: 'x', label: "For Sol's own money, which Money does not track. It stays in the plan and does not change your accounts.", t: 'note' }],
-    submit: (v) => P.confirm(s, l, pv.month, cents(v.amount), v.date)
+    title: 'Compartir en pareja', button: 'Compartir', what: 'Compartido en pareja', values: { name: t.name, planned: plain(usd), received: plain(got) || '0' },
+    fields: () => [{ n: 'x', label: `Elige qué ve tu pareja en ${monthName(pv.month)}. Solo se envían este nombre y estos montos: ni la cuenta, ni el movimiento, ni tus otros ingresos.`, t: 'note' }, { n: 'name', label: 'Nombre visible' }, { n: 'planned', label: 'Proyectado (USD)', t: 'money' }, { n: 'received', label: 'Recibido (USD)', t: 'money' }],
+    submit: (v) => { l.sharedAs = P.share(ctx.shared, l.sharedAs, ctx.me, pv.month, { name: (v.name ?? '').trim(), planned: cents(v.planned), received: cents(v.received || '0'), date: M.today() }); }
   };
 }
-export function loose(key: string): Form {
-  const list = P.month(s, pv.month).loose[key as 'income'], kind = key === 'income' ? 'income' : 'expense';
-  return {
-    title: 'Not in the plan', fields: () => [{ n: 'x', label: 'These movements from Money already count in your actual figures. Tap one to match it with the plan.', t: 'note' }],
-    extra: () => `<div class="more">${rows(list.map((t) => ({ title: t.memo || t.kind, sub: `${day(t.date)} · ${M.entity(s, t.entity).name}`, value: cash(P.moved(s, t, kind)), act: 'plan-assign', id: `${kind}|${t.id}` })), 'Everything is matched.')}</div>`
-  };
+export function loose(kind: 'income' | 'expense'): Form {
+  const list = P.month(s(), pv.month).loose[kind];
+  return { title: 'Fuera del plan', values: {}, fields: () => [{ n: 'x', label: 'Estos movimientos de Dinero ya cuentan en lo real. Toca uno para ubicarlo en el plan.', t: 'note' }],
+    extra: () => `<div class="more">${rows(list.map((t) => ({ title: es(t.memo || t.kind), sub: day(t.date), value: cash(P.moved(s(), t, kind)), act: 'plan-assign', id: `${kind}|${t.id}` })), 'Todo está ubicado.')}</div>` };
 }
 export function assign(key: string): Form {
-  const [kind, id] = key.split('|') as [P.Line['kind'], string], t = s.txs.find((x) => x.id === id)!, place = M.entity(s, t.entity).kind;
-  const fit = P.month(s, pv.month).rows.filter((r) => r.line.kind === kind && P.places(r.line).includes(place));
-  const usd = P.moved(s, t, kind), cat = t.lines.map((l) => M.account(s, l.a)).find((a) => a.cls === kind)?.name ?? 'Other', owner: P.Owner = place === 'family' ? 'shared' : 'randy';
-  const canAdd = owner === 'randy' || P.plan(s).share !== null;
+  const [kind, id] = key.split('|') as [P.Line['kind'], string], t = s().txs.find((x) => x.id === id)!, fit = P.month(s(), pv.month).rows.filter((r) => r.line.kind === kind && !r.line.by), usd = P.moved(s(), t, kind), cat = es(t.lines.map((l) => M.account(s(), l.a)).find((a) => a.cls === kind)?.name ?? 'Otros');
   return {
-    title: t.memo || t.kind, button: 'Match', what: 'Matched with the plan',
-    fields: () => [{ n: 'x', label: `${day(t.date)} · ${M.entity(s, t.entity).name} · ${cash(usd, 'USD', true)}`, t: 'note' },
-      { n: 'line', label: 'Belongs to', t: 'select', o: [...fit.map((r) => [r.line.id, `${r.t.name} (${P.NAMES[r.line.owner]})`] as [string, string]), ...(canAdd ? [[NEW, 'New item, this month only'] as [string, string]] : [])] },
-      ...(canAdd ? [] : [{ n: 'y', label: 'To add it as a new shared item, first set the household share in Savings and shares.', t: 'note' } as Field])],
+    title: es(t.memo || t.kind), button: 'Ubicar', what: 'Ubicado en el plan', values: {},
+    fields: (v) => [{ n: 'x', label: `${day(t.date)} · ${cash(usd, 'USD', true)}`, t: 'note' }, { n: 'line', label: 'Corresponde a', t: 'select', o: [...fit.map((r) => [r.line.id, r.t.name] as [string, string]), [NEW, 'Nuevo, solo este mes']] }, ...(v.line === NEW && kind === 'expense' ? [{ n: 'level', label: 'Nivel', t: 'seg', o: LEVELS, v: 'min' } as Field] : [])],
     submit: (v) => {
-      if (!v.line) throw new Error('Choose where it belongs');
-      const l = v.line === NEW ? P.add(s, kind, owner, pv.month, { name: t.memo || cat, amount: usd, cur: 'USD', category: cat, ...(owner === 'shared' ? { split: { mode: 'percent', randy: P.plan(s).share! } } : {}) }, false) : find(v.line);
-      P.link(s, l, pv.month, id);
+      if (!v.line) throw new Error('Elige a qué corresponde');
+      const l = v.line === NEW ? P.add(s(), kind, pv.month, { name: es(t.memo) || cat, amount: usd, cur: 'USD', category: cat, ...(kind === 'expense' ? { level: v.level as P.Level } : {}) }, false) : find(v.line);
+      P.link(s(), l, pv.month, id);
     }
   };
 }
 export function targets(): Form {
-  const a = P.targetOn(s, 'randy', pv.month), b = P.targetOn(s, 'sol', pv.month), share = P.plan(s).share;
-  const f = (n: string, label: string): Field => ({ n, label, t: 'number', opt: true });
+  const a = P.targetOn(s(), pv.month);
   return {
-    title: 'Savings and shares', what: 'Targets saved', values: { rs: plain(a.savings), ri: plain(a.investment), ss: plain(b.savings), si: plain(b.investment), share: share === null ? '' : String(share) },
-    fields: () => [{ n: 'x', label: `Monthly goals in USD, ${past() ? `only for ${monthName(pv.month)}` : `from ${monthName(pv.month)} on`}. They are added to break-even to set the income target.`, t: 'note' },
-      f('rs', 'Randy saves'), f('ri', 'Randy invests'), f('ss', 'Sol saves'), f('si', 'Sol invests'),
-      { n: 'y', label: 'Usual household split. It fills in new shared expenses and divides Family spending that is not in the plan.', t: 'note' }, { ...f('share', 'Randy covers (%)'), hint: 'Sol covers the rest' }],
-    submit: (v) => {
-      const n = (x: string) => (x?.trim() ? cents(x, 'goal') : 0), p = v.share?.trim() ? Number(v.share) : null;
-      if (p !== null && !(p >= 0 && p <= 100)) throw new Error("Randy's share goes from 0 to 100");
-      P.setTarget(s, 'randy', pv.month, { savings: n(v.rs), investment: n(v.ri) }); P.setTarget(s, 'sol', pv.month, { savings: n(v.ss), investment: n(v.si) });
-      P.plan(s).share = p;
-    }
+    title: 'Ahorro e inversión', what: 'Objetivos guardados', values: { savings: plain(a.savings), investment: plain(a.investment) },
+    fields: () => [{ n: 'x', label: `Al mes, en USD, ${past() ? `solo para ${monthName(pv.month)}` : `desde ${monthName(pv.month)}`}. Se suman al estilo de vida para formar el nivel de crecimiento.`, t: 'note' }, { n: 'savings', label: 'Ahorro', t: 'number', opt: true }, { n: 'investment', label: 'Inversión', t: 'number', opt: true }],
+    submit: (v) => { const n = (x: string) => (x?.trim() ? cents(x) : 0); P.setTarget(s(), pv.month, { savings: n(v.savings), investment: n(v.investment) }); }
   };
 }
-/** Plan lines that follow the recurring items Money already has. */
 export function bring(): Form {
-  const list = P.fromMoney(s), shared = list.some((r) => M.entity(s, r.entity).kind === 'family');
+  const list = P.fromMoney(s());
   return {
-    title: 'Bring in from Money', button: 'Bring in', what: 'Recurring items added to the plan', values: { ...Object.fromEntries(list.map((r) => ['r' + r.id, '1'])), ...(P.plan(s).share === null ? {} : { share: String(P.plan(s).share) }) },
-    fields: () => [{ n: 'x', label: 'When you confirm one of these in Money, the plan marks it as done. Nothing is copied.', t: 'note' }, ...list.map((r): Field => ({ n: 'r' + r.id, label: `${r.name} · ${cash(r.amount, M.account(s, r.account).cur)}`, t: 'check' })),
-      ...(shared ? [{ n: 'share', label: 'Randy covers (%)', t: 'number', hint: 'For household items. Sol covers the rest.' } as Field] : [])],
+    title: 'Traer de Dinero', button: 'Traer', what: 'Recurrentes agregados al plan', values: Object.fromEntries(list.map((r) => ['r' + r.id, '1'])),
+    fields: () => [{ n: 'x', label: 'Cuando confirmes uno en Dinero, el plan lo marcará solo. Nada se copia.', t: 'note' }, ...list.map((r): Field => ({ n: 'r' + r.id, label: `${r.name} · ${cash(r.amount, M.account(s(), r.account).cur)}`, t: 'check' }))],
     submit: (v) => {
-      const m = past() ? M.today().slice(0, 7) : pv.month, pickd = list.filter((r) => v['r' + r.id]);
-      if (!pickd.length) throw new Error('Choose at least one');
-      for (const r of pickd) {
-        const fam = M.entity(s, r.entity).kind === 'family';
-        if (fam && !v.share?.trim()) throw new Error('Enter what Randy covers');
-        P.add(s, r.dir === 'in' ? 'income' : 'expense', fam ? 'shared' : 'randy', m, { name: r.name, amount: r.amount, cur: M.account(s, r.account).cur, category: M.account(s, r.category).name, day: r.day, ...(fam ? { split: { mode: 'percent', randy: Number(v.share) } } : {}) }, true, r.id);
-      }
+      const m = past() ? M.today().slice(0, 7) : pv.month, on = list.filter((r) => v['r' + r.id]);
+      if (!on.length) throw new Error('Elige al menos uno');
+      for (const r of on) P.add(s(), r.dir === 'in' ? 'income' : 'expense', m, { name: r.name, amount: r.amount, cur: M.account(s(), r.account).cur, category: es(M.account(s(), r.category).name), day: r.day, ...(r.dir === 'out' ? { level: 'min' } : {}) }, true, { rec: r.id });
     }
   };
 }

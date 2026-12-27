@@ -1,4 +1,8 @@
 import type { Planner } from './planner.ts';
+import type { Habit, Mark } from './habits.ts';
+import { starters } from './habits.ts';
+import type { Aim } from './aims.ts';
+import type { Closing } from './review.ts';
 
 /* The financial core: no screen code and no storage. Every total is worked out
    from the ledger. Money is held in whole cents. */
@@ -20,12 +24,16 @@ export type Account = {
   contact?: string; baseline?: number; min?: number; dueDay?: number; rate?: number;
   shortTerm?: boolean; consumer?: boolean;
   checked?: { date: string; balance: number };
+  /** Percent of a shared asset or debt that is Randy's. Sol has the rest. */
+  randy?: number;
 };
 /** Debits are positive, credits negative, and `usd` always adds up to zero. */
 export type Line = { a: string; amt: number; usd: number };
 export type Tx = {
   id: string; entity: string; date: string; kind: string; memo: string; lines: Line[];
   contact?: string; pair?: string; ref?: string; month?: string;
+  /** Set when no account says the currency: spending paid with personal money. */
+  cur?: Cur;
   void?: { at: string; reason: string };
 };
 export type Contact = { id: string; name: string; type: string; company?: string; phone?: string; email?: string; notes?: string };
@@ -54,9 +62,10 @@ export type State = {
   entities: Entity[]; accounts: Account[]; txs: Tx[]; contacts: Contact[]; deals: Deal[]; tasks: Task[];
   bills: Bill[]; recurring: Recurring[]; rates: Rate[]; goals: Goal[]; reserves: Reserve[]; decisions: Decision[];
   board: any; challenges: { start: string; end: string }[]; days: Record<string, any>;
-  log: { at: string; what: string }[];
+  log: { at: string; what: string; by?: string }[];
   /** Absent in workspaces saved before the Planner existed. */
   planner?: Planner;
+  habits?: Habit[]; marks?: Mark[]; aims?: Aim[]; closings?: Closing[]; reminders?: { id: string; time: string }[];
 };
 
 export const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-5);
@@ -65,7 +74,11 @@ export const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toS
 
 const two = (n: number) => String(n).padStart(2, '0');
 export const iso = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-export const today = () => iso(new Date());
+let tz = 'America/Santo_Domingo';
+export const zone = () => tz;
+/** Every date in the app follows the person's zone, wherever the phone is. */
+export const setZone = (z: string) => { tz = z; };
+export const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date());
 export const addDays = (d: string, n: number) => iso(new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8) + n));
 export const addMonths = (m: string, n: number) => iso(new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1)).slice(0, 7);
 export const monthEnd = (m: string) => iso(new Date(+m.slice(0, 4), +m.slice(5, 7), 0));
@@ -86,19 +99,19 @@ export function rateOn(s: State, cur: Cur, date: string): number | null {
 }
 export function toUsd(s: State, amount: number, cur: Cur, date = today()): number {
   const r = rateOn(s, cur, date);
-  if (!r) throw new Error(`Add an exchange rate for ${cur} first`);
+  if (!r) throw new Error(`Primero agrega la tasa de cambio de ${cur}`);
   return Math.round(amount / r);
 }
 export function setRate(s: State, date: string, cur: Cur, perUsd: number, source: string) {
   if (cur === 'USD') return;
-  if (!(perUsd > 0)) throw new Error(`Enter how many ${cur} make 1 USD`);
+  if (!(perUsd > 0)) throw new Error(`Escribe cuántos ${cur} equivalen a 1 USD`);
   s.rates = s.rates.filter((r) => !(r.date === date && r.cur === cur));
   s.rates.push({ date, cur, perUsd, source });
 }
 
 /** An entity's system account or category, created on first use. */
 export function named(s: State, e: string, cls: Cls, name: string): string {
-  const found = s.accounts.find((a) => a.entity === e && a.cls === cls && a.name.toLowerCase() === name.trim().toLowerCase());
+  const found = s.accounts.find((a) => a.entity === e && a.cls === cls && es(a.name).toLowerCase() === es(name.trim()).toLowerCase());
   if (found) return found.id;
   const a: Account = { id: uid(), entity: e, name: name.trim(), cls, sub: cls === 'equity' ? 'system' : 'category', cur: 'USD' };
   s.accounts.push(a);
@@ -109,19 +122,19 @@ export function named(s: State, e: string, cls: Cls, name: string): string {
 
 export function post(s: State, t: Omit<Tx, 'id'> & { id?: string }): Tx {
   const tx = { ...t, id: t.id ?? uid() } as Tx;
-  if (!/^\d{4}-\d\d-\d\d$/.test(tx.date) || tx.date > today()) throw new Error('The ledger takes money that already moved. Use a date up to today.');
-  if (tx.lines.length < 2) throw new Error('A record needs two sides');
+  if (!/^\d{4}-\d\d-\d\d$/.test(tx.date) || tx.date > today()) throw new Error('Aquí va dinero que ya se movió. Usa una fecha hasta hoy.');
+  if (tx.lines.length < 2) throw new Error('Falta un lado del movimiento');
   for (const l of tx.lines) {
-    if (!Number.isInteger(l.amt) || !Number.isInteger(l.usd)) throw new Error('Invalid amount');
-    if (account(s, l.a)?.entity !== tx.entity) throw new Error('A record cannot mix entities');
+    if (!Number.isInteger(l.amt) || !Number.isInteger(l.usd)) throw new Error('Monto no válido');
+    if (account(s, l.a)?.entity !== tx.entity) throw new Error('Un movimiento no puede mezclar entidades');
   }
-  if (tx.lines.reduce((n, l) => n + l.usd, 0) !== 0) throw new Error('The two sides do not match');
+  if (tx.lines.reduce((n, l) => n + l.usd, 0) !== 0) throw new Error('Los dos lados no cuadran');
   s.txs.push(tx);
   return tx;
 }
 
 const positive = (n: number) => {
-  if (!Number.isInteger(n) || n <= 0) throw new Error('Enter an amount above zero');
+  if (!Number.isInteger(n) || n <= 0) throw new Error('Escribe un monto mayor que cero');
 };
 
 type Move = { entity: string; date: string; account: string; category: string; amount: number; memo: string; contact?: string; ref?: string; month?: string };
@@ -140,10 +153,13 @@ export function move(s: State, dir: 'in' | 'out', m: Move): Tx {
 export const LINK = 'Transfers between entities';
 export const OPENING = 'Opening balance';
 
+/** The amount and currency a record is shown with. */
+export const shown = (s: State, t: Tx): { amt: number; cur: Cur } => ({ amt: t.lines[0].amt, cur: t.cur ?? account(s, t.lines[0].a).cur });
+
 /** Between own accounts. Across entities it becomes two linked records, never income. */
 export function transfer(s: State, p: { date: string; from: string; to: string; amount: number; received?: number; memo: string }): Tx[] {
   positive(p.amount);
-  if (p.from === p.to) throw new Error('Choose two different accounts');
+  if (p.from === p.to) throw new Error('Elige dos cuentas distintas');
   const a = account(s, p.from), b = account(s, p.to);
   const got = a.cur === b.cur ? p.amount : p.received ?? 0;
   positive(got);
@@ -169,11 +185,11 @@ export function transfer(s: State, p: { date: string; from: string; to: string; 
 /** Principal lowers the debt; only interest and fees are an expense. */
 export function payDebt(s: State, p: { date: string; debt: string; from: string; principal: number; interest: number; memo: string }): Tx {
   const d = account(s, p.debt), c = account(s, p.from);
-  if (d.entity !== c.entity) throw new Error('Pay a debt from the same entity, or transfer the money first');
-  if (d.cur !== c.cur) throw new Error('Pay from an account in the same currency as the debt');
-  if (p.interest < 0 || p.principal < 0) throw new Error('Enter an amount above zero');
+  if (d.entity !== c.entity) throw new Error('Paga la deuda desde la misma entidad o transfiere antes el dinero');
+  if (d.cur !== c.cur) throw new Error('Paga desde una cuenta en la misma moneda de la deuda');
+  if (p.interest < 0 || p.principal < 0) throw new Error('Escribe un monto mayor que cero');
   positive(p.principal + p.interest);
-  if (p.principal > owed(s, d.id)) throw new Error('That is more than the balance owed');
+  if (p.principal > owed(s, d.id)) throw new Error('Eso es más de lo que se debe');
   const u1 = toUsd(s, p.principal, d.cur, p.date), u2 = toUsd(s, p.interest, d.cur, p.date);
   const lines = [{ a: c.id, amt: -(p.principal + p.interest), usd: -(u1 + u2) }];
   if (p.principal) lines.push({ a: d.id, amt: p.principal, usd: u1 });
@@ -303,8 +319,8 @@ export function billStatus(s: State, b: Bill): string {
   return left < b.amount ? 'Partial' : 'Open';
 }
 export function settle(s: State, b: Bill, p: { date: string; account: string; category: string; amount: number }): Tx {
-  if (p.amount > open(s, b)) throw new Error('That is more than what is left');
-  if (account(s, p.account).cur !== b.cur) throw new Error(`Use an account in ${b.cur}`);
+  if (p.amount > open(s, b)) throw new Error('Eso es más de lo que falta');
+  if (account(s, p.account).cur !== b.cur) throw new Error(`Usa una cuenta en ${b.cur}`);
   return move(s, b.dir, { ...p, entity: b.entity, memo: b.memo, contact: b.contact, ref: b.id });
 }
 
@@ -336,7 +352,7 @@ export function ahead(s: State, e: string, until: string): Due[] {
       const date = onDay(m, d.dueDay), pay = Math.min(left, d.min);
       if (pay <= 0 || date > until || s.txs.some((t) => !t.void && t.ref === d.id && t.date.slice(0, 7) === m)) continue;
       left -= pay;
-      out.push({ date, usd: -toUsd(s, pay, d.cur), text: `${d.name} payment`, type: 'debt', id: d.id, entity: e, month: m, late: date < now });
+      out.push({ date, usd: -toUsd(s, pay, d.cur), text: `Pago de ${d.name}`, type: 'debt', id: d.id, entity: e, month: m, late: date < now });
     }
   }
   return out.sort((a, b) => (a.date < b.date ? -1 : 1));
@@ -360,9 +376,9 @@ export function ruleMet(s: State, g: Goal, r: Rule): boolean {
 }
 
 export function reserve(s: State, goal: string, acc: string, amount: number) {
-  if (!Number.isInteger(amount) || amount < 0) throw new Error('Enter a valid amount');
+  if (!Number.isInteger(amount) || amount < 0) throw new Error('Escribe un monto válido');
   const others = s.reserves.filter((r) => r.account === acc && r.goal !== goal).reduce((n, r) => n + r.amount, 0);
-  if (amount + others > (balances(s).get(acc)?.amt ?? 0)) throw new Error('That account does not hold enough free money');
+  if (amount + others > (balances(s).get(acc)?.amt ?? 0)) throw new Error('Esa cuenta no tiene suficiente dinero libre');
   s.reserves = s.reserves.filter((r) => !(r.goal === goal && r.account === acc));
   if (amount) s.reserves.push({ goal, account: acc, amount });
 }
@@ -370,17 +386,54 @@ export function reserve(s: State, goal: string, acc: string, amount: number) {
 /** The entity a workspace is about: Personal in a private one, the household in the shared one. */
 export const main = (s: State): Entity => s.entities.find((e) => e.kind === 'personal') ?? s.entities.find((e) => e.kind === 'family') ?? s.entities[0];
 
+/** Cash that is already spoken for in the next 30 days: bills, repeating costs and debt minimums. */
+export const committed = (s: State, e: string): number => -ahead(s, e, addDays(today(), 30)).filter((d) => d.usd < 0).reduce((n, d) => n + d.usd, 0);
+/** Income collected in a month, businesses apart. */
+export const collected = (s: State, month: string): number => s.entities.filter((e) => e.kind !== 'business').reduce((n, e) => n + flow(s, e.id, month).income, 0);
+
+/** Household spending paid with somebody's own money. It is not a debt between them. */
+export const OWN = 'Dinero personal';
+export function spendOwn(s: State, m: Omit<Move, 'account'> & { cur: Cur; pair?: string }): Tx {
+  positive(m.amount);
+  const usd = toUsd(s, m.amount, m.cur, m.date);
+  return post(s, { entity: m.entity, date: m.date, kind: 'expense', memo: m.memo, contact: m.contact, pair: m.pair, ref: m.ref, month: m.month, cur: m.cur,
+    lines: [{ a: named(s, m.entity, 'equity', OWN), amt: -m.amount, usd: -usd }, { a: m.category, amt: m.amount, usd }] });
+}
+/** The private side of the same payment: money that left for the household. */
+export function gaveHome(s: State, p: { date: string; account: string; amount: number; memo: string; pair: string }): Tx {
+  positive(p.amount);
+  const a = account(s, p.account), usd = toUsd(s, p.amount, a.cur, p.date);
+  return post(s, { entity: a.entity, date: p.date, kind: 'support', memo: p.memo, pair: p.pair, lines: [{ a: a.id, amt: -p.amount, usd: -usd }, { a: named(s, a.entity, 'equity', LINK), amt: p.amount, usd }] });
+}
+
+/** Names the app itself created before it spoke Spanish. */
+const ES: Record<string, string> = {
+  [LINK]: 'Transferencias entre entidades', [OPENING]: 'Saldo inicial', 'Exchange difference': 'Diferencia cambiaria', 'Value changes': 'Cambios de valor', 'Interest & fees': 'Intereses y cargos', Salary: 'Salario', Commissions: 'Comisiones', 'Other income': 'Otros ingresos',
+  Housing: 'Vivienda', Food: 'Comida', Transport: 'Transporte', Health: 'Salud', 'Family support': 'Apoyo familiar', Subscriptions: 'Suscripciones', Taxes: 'Impuestos', Other: 'Otros', Groceries: 'Supermercado', Utilities: 'Servicios del hogar', Children: 'Hijos', Leisure: 'Ocio',
+  Sales: 'Ventas', Services: 'Servicios', Marketing: 'Marketing', Contractors: 'Colaboradores', Operations: 'Operaciones', 'Contribution · Sol': 'Aporte de Sol', Transfer: 'Transferencia', 'Cash savings': 'Ahorros en efectivo', 'Credit card': 'Tarjeta de crédito', Family: 'Familia',
+  income: 'ingreso', expense: 'gasto', transfer: 'transferencia', contribution: 'aporte de capital', distribution: 'retiro del negocio', support: 'aporte al hogar', 'debt payment': 'pago de deuda', opening: 'saldo inicial', revaluation: 'cambio de valor', investment: 'inversión',
+  asset: 'activo', liability: 'deuda', equity: 'patrimonio', bank: 'banco', cash: 'efectivo', property: 'propiedad', card: 'tarjeta', loan: 'préstamo', other: 'otro', personal: 'personal', family: 'familia', business: 'negocio',
+  Client: 'Cliente', Lead: 'Prospecto', Supplier: 'Proveedor', Creditor: 'Acreedor', Overdue: 'Vencido', Partial: 'Parcial', Open: 'Pendiente', Collected: 'Cobrado', Paid: 'Pagado', Cancelled: 'Cancelado'
+};
+export const es = (x: string) => ES[x] ?? x;
+
+/** Fills in what a workspace saved by an earlier version does not have. */
+export function complete(s: State): State {
+  s.habits ??= []; s.marks ??= []; s.aims ??= []; s.closings ??= []; s.reminders ??= [];
+  return s;
+}
+
 /* ---------------------------------------------------------------- starting out */
 
 export const CATEGORIES: Record<Kind, { income: string[]; expense: string[] }> = {
-  personal: { income: ['Salary', 'Commissions', 'Other income'], expense: ['Housing', 'Food', 'Transport', 'Health', 'Family support', 'Subscriptions', 'Taxes', 'Interest & fees', 'Other'] },
-  family: { income: ['Contribution · Sol', 'Other income'], expense: ['Housing', 'Groceries', 'Utilities', 'Children', 'Health', 'Leisure', 'Interest & fees', 'Other'] },
-  business: { income: ['Sales', 'Services', 'Other income'], expense: ['Software', 'Marketing', 'Contractors', 'Operations', 'Taxes', 'Interest & fees', 'Other'] }
+  personal: { income: ['Salario', 'Comisiones', 'Otros ingresos'], expense: ['Vivienda', 'Comida', 'Transporte', 'Salud', 'Apoyo familiar', 'Suscripciones', 'Impuestos', 'Intereses y cargos', 'Otros'] },
+  family: { income: ['Otros ingresos'], expense: ['Vivienda', 'Supermercado', 'Servicios del hogar', 'Transporte', 'Restaurantes', 'Viajes', 'Salud', 'Ocio', 'Intereses y cargos', 'Otros'] },
+  business: { income: ['Ventas', 'Servicios', 'Otros ingresos'], expense: ['Software', 'Marketing', 'Colaboradores', 'Operaciones', 'Impuestos', 'Intereses y cargos', 'Otros'] }
 };
 
 export function addEntity(s: State, kind: Kind, name: string): Entity {
-  if (!name.trim()) throw new Error('Enter a name');
-  if (s.entities.some((e) => e.name.toLowerCase() === name.trim().toLowerCase())) throw new Error('That name is already in use');
+  if (!name.trim()) throw new Error('Escribe un nombre');
+  if (s.entities.some((e) => e.name.toLowerCase() === name.trim().toLowerCase())) throw new Error('Ese nombre ya existe');
   const e: Entity = { id: uid(), kind, name: name.trim(), share: kind === 'personal' ? 100 : null };
   s.entities.push(e);
   for (const cls of ['income', 'expense'] as const) for (const c of CATEGORIES[kind][cls]) named(s, e.id, cls, c);
@@ -388,8 +441,8 @@ export function addEntity(s: State, kind: Kind, name: string): Entity {
 }
 
 export function addAccount(s: State, a: Omit<Account, 'id'>, opening: number, date: string): Account {
-  if (!a.name.trim()) throw new Error('Enter a name');
-  if (s.accounts.some((x) => x.entity === a.entity && x.cls === a.cls && x.name.toLowerCase() === a.name.trim().toLowerCase())) throw new Error('That name is already in use');
+  if (!a.name.trim()) throw new Error('Escribe un nombre');
+  if (s.accounts.some((x) => x.entity === a.entity && x.cls === a.cls && x.name.toLowerCase() === a.name.trim().toLowerCase())) throw new Error('Ese nombre ya existe');
   const acc = { ...a, name: a.name.trim(), id: uid() };
   s.accounts.push(acc);
   setValue(s, acc, opening, date, OPENING, 'opening');
@@ -403,13 +456,13 @@ export function blank(space: 'personal' | 'shared'): State {
     board: { balance: { assets: [], debts: [], estimatedEquity: [], monthlyIncome: 0 }, position: [], roadmap: [], goals: [], protect: [], businesses: [], vision: [], standard: [] },
     challenges: [{ start: `${y}-01-01`, end: `${y}-12-31` }], days: {}, log: []
   };
-  if (space === 'personal') addEntity(s, 'personal', 'Personal'); else addEntity(s, 'family', 'Hogar').share = 100;
-  return s;
+  if (space === 'personal') addEntity(s, 'personal', 'Personal'); else { addEntity(s, 'family', 'Hogar').share = 100; s.habits = starters(today()); }
+  return complete(s);
 }
 
 /** Builds a workspace from the original Freedom Mission data file. */
 export function fromBoard(f: any, date: string): State {
-  if (f?.format !== 'freedom-mission' || !f.board?.balance || !Array.isArray(f.board.goals)) throw new Error('This is not a Freedom Mission file');
+  if (f?.format !== 'freedom-mission' || !f.board?.balance || !Array.isArray(f.board.goals)) throw new Error('Ese archivo no es de Freedom Mission');
   const s: State = {
     format: 'freedom-mission-app', version: 1, example: false, entities: [], accounts: [], txs: [], contacts: [], deals: [], tasks: [],
     bills: [], recurring: [], rates: [], goals: [], reserves: [], decisions: [], board: f.board,
@@ -420,7 +473,7 @@ export function fromBoard(f: any, date: string): State {
   for (const n of f.companies ?? f.board.businesses.map((b: any) => b.name)) addEntity(s, 'business', n);
   const c = (n: number) => Math.round(n * 100), b = f.board.balance;
   for (const a of b.assets) addAccount(s, { entity: me, name: a.label, cls: 'asset', sub: a.liquid ? 'cash' : 'property', cur: 'USD' }, c(a.value), date);
-  for (const a of b.estimatedEquity) addAccount(s, { entity: me, name: a.label + ' stake', cls: 'asset', sub: 'investment', cur: 'USD', estimated: true }, c(a.value), date);
+  for (const a of b.estimatedEquity) addAccount(s, { entity: me, name: a.label + ' (participación)', cls: 'asset', sub: 'investment', cur: 'USD', estimated: true }, c(a.value), date);
   for (const d of b.debts) addAccount(s, { entity: me, name: d.label, cls: 'liability', sub: 'card', cur: 'USD', shortTerm: d.shortTerm, consumer: true, baseline: c(d.value) }, c(d.value), date);
   s.goals = f.board.goals.map((g: any) => ({
     id: g.id, name: g.name, label: g.label, price: c(g.price), priceNote: g.priceNote, purpose: g.purpose, image: g.image,
@@ -445,24 +498,24 @@ export function monthlyIncome(s: State): { usd: number; reference: boolean } {
 
 /** A restored file must hold together before it replaces anything. */
 export function check(x: any): State {
-  if (x?.format !== 'freedom-mission-app' || x.version !== 1) throw new Error('This is not a Freedom Mission backup');
+  if (x?.format !== 'freedom-mission-app' || x.version !== 1) throw new Error('Ese archivo no es una copia de Freedom Mission');
   for (const k of ['entities', 'accounts', 'txs', 'contacts', 'deals', 'tasks', 'bills', 'recurring', 'rates', 'goals', 'reserves', 'decisions', 'challenges', 'log'])
-    if (!Array.isArray(x[k])) throw new Error('The backup is incomplete');
+    if (!Array.isArray(x[k])) throw new Error('La copia está incompleta');
   const own = new Map<string, string>(x.accounts.map((a: Account) => [a.id, a.entity]));
   for (const t of x.txs as Tx[])
-    if (t.lines.reduce((n, l) => n + l.usd, 0) !== 0 || t.lines.some((l) => own.get(l.a) !== t.entity)) throw new Error('The backup has a record that does not balance');
+    if (t.lines.reduce((n, l) => n + l.usd, 0) !== 0 || t.lines.some((l) => own.get(l.a) !== t.entity)) throw new Error('La copia tiene un movimiento que no cuadra');
   return x as State;
 }
 
 export function csv(s: State): string {
   // a leading = + - @ in text would run as a formula in a spreadsheet
   const q = (v: string | number) => `"${(typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? "'" + v : String(v)).replace(/"/g, '""')}"`;
-  const rows: (string | number)[][] = [['date', 'entity', 'kind', 'description', 'contact', 'account', 'class', 'currency', 'amount', 'amount_usd', 'units_per_usd', 'status', 'record']];
+  const rows: (string | number)[][] = [['fecha', 'entidad', 'tipo', 'descripcion', 'contacto', 'cuenta', 'clase', 'moneda', 'monto', 'monto_usd', 'unidades_por_usd', 'estado', 'registro']];
   for (const t of [...s.txs].sort((a, b) => (a.date < b.date ? -1 : 1)))
     for (const l of t.lines) {
       const a = account(s, l.a), cash = a.cls === 'asset' || a.cls === 'liability';
-      const cur = cash ? a.cur : l.amt === l.usd ? 'USD' : account(s, t.lines[0].a).cur;
-      rows.push([t.date, entity(s, t.entity).name, t.kind, t.memo, contactName(s, t.contact), a.name, a.cls, cur, l.amt / 100, l.usd / 100, l.usd ? +(l.amt / l.usd).toFixed(6) : 1, t.void ? 'void' : 'posted', t.id]);
+      const cur = cash ? a.cur : l.amt === l.usd ? 'USD' : t.cur ?? account(s, t.lines[0].a).cur;
+      rows.push([t.date, entity(s, t.entity).name, es(t.kind), t.memo, contactName(s, t.contact), es(a.name), es(a.cls), cur, l.amt / 100, l.usd / 100, l.usd ? +(l.amt / l.usd).toFixed(6) : 1, t.void ? 'anulado' : 'vigente', t.id]);
     }
   return '\ufeff' + rows.map((r) => r.map(q).join(',')).join('\r\n');
 }

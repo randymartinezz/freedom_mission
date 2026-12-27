@@ -66,3 +66,17 @@ insert into auth.mfa_factors (user_id, status) select id, 'verified' from auth.u
 set role authenticated; select t.login('sol@test.dev'); select t.is((select count(*)::int from public.records), 0, 'password only');
 select t.login('sol@test.dev', 'aal2'); select t.is((select count(*)::int from public.records), 2, 'with second factor');
 reset role; select t.fails($$update public.audit set action = 'create'$$, 'admin rewrites audit');
+
+-- each person marks only their own habits, never ahead of time, and closings keep their history
+set role authenticated; select t.login('randy@test.dev');
+select t.put(t.ours(), 'marks', 'h|2026-01-05|randy', 0, '{"item":{}}');
+select t.fails($$select t.put(t.ours(), 'marks', 'h|2026-01-05|sol', 0, '{"item":{}}')$$, 'Randy marks for Sol');
+select t.fails($$select t.put(t.ours(), 'marks', 'h|2999-01-05|randy', 0, '{"item":{}}')$$, 'future mark');
+select t.login('sol@test.dev', 'aal2');
+select t.fails($$select t.put(t.ours(), 'marks', 'h|2026-01-05|randy', 1, 'null')$$, 'Sol removes Randy mark');
+select t.is((select count(*)::int from public.records where collection = 'marks'), 1, 'Sol sees the shared mark');
+select t.put(t.ours(), 'closings', '2026-01', 0, '{"item":{"versions":[{"n":1}]}}');
+select t.fails($$select t.put(t.ours(), 'closings', '2026-01', 1, '{"item":{"versions":[{"n":2}]}}')$$, 'closing rewritten');
+select t.fails($$select t.put(t.ours(), 'closings', '2026-01', 1, 'null')$$, 'closing deleted');
+select t.put(t.ours(), 'closings', '2026-01', 1, '{"item":{"versions":[{"n":1},{"n":2}]}}');
+reset role;

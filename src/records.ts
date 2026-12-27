@@ -4,7 +4,8 @@ import type { State } from './model.ts';
 
 const KEY: Record<string, (x: any) => string> = {
   entities: (x) => x.id, accounts: (x) => x.id, txs: (x) => x.id, contacts: (x) => x.id, deals: (x) => x.id, tasks: (x) => x.id, bills: (x) => x.id,
-  recurring: (x) => x.id, goals: (x) => x.id, decisions: (x) => x.id, rates: (x) => `${x.date}|${x.cur}`, reserves: (x) => `${x.goal}|${x.account}`, challenges: (x) => x.start
+  recurring: (x) => x.id, goals: (x) => x.id, decisions: (x) => x.id, rates: (x) => `${x.date}|${x.cur}`, reserves: (x) => `${x.goal}|${x.account}`, challenges: (x) => x.start,
+  habits: (x) => x.id, marks: (x) => x.id, aims: (x) => x.id, closings: (x) => x.id, reminders: (x) => x.id
 };
 export type Rec = { c: string; id: string; data: any };
 export const name = (r: { c: string; id: string }) => `${r.c}/${r.id}`;
@@ -14,12 +15,12 @@ export function split(s: State): Map<string, Rec> {
     if (out.has(`${c}/${id}`)) throw new Error(`Registro repetido: ${c}`);
     out.set(`${c}/${id}`, { c, id, data });
   };
-  for (const c in KEY) (s as any)[c].forEach((item: any, n: number) => put(c, KEY[c](item), { n, item }));
+  for (const c in KEY) ((s as any)[c] ?? []).forEach((item: any, n: number) => put(c, KEY[c](item), { n, item }));
   for (const d in s.days) put('days', d, { item: s.days[d] });
   s.log.forEach((item, n) => put('log', `${item.at}|${n}`, { n, item }));
   s.planner?.lines.forEach((item, n) => put('plan_lines', item.id, { n, item }));
   s.planner?.proofs.forEach((item, n) => put('plan_proofs', item.id, { n, item }));
-  put('meta', 'main', { format: s.format, version: s.version, board: s.board, planner: s.planner ? { targets: s.planner.targets, share: s.planner.share } : null });
+  put('meta', 'main', { format: s.format, version: s.version, board: s.board, planner: s.planner ? { targets: s.planner.targets, ...(s.planner.old ? { old: s.planner.old } : {}) } : null });
   return out;
 }
 /** null when the workspace has never been started. */
