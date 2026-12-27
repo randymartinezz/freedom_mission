@@ -346,8 +346,8 @@ button.tile { text-align: left; }
 
 /* Home: the brand, the day and the month in one look. */
 .homepage { padding-top: calc(var(--sat) + 8px); } .hello { text-align: center; } .app .homehead { display: block; margin: 0; padding: 0; min-height: 0; } .app .homehead .brand-logo { display: block; height: 62px; width: auto; margin: 0 auto -9px; }
-.hello { margin: 4px 0 2px; } .hello h1 { margin: 0; font-size: 15px; line-height: 1.25; font-weight: 400; letter-spacing: -.005em; color: var(--text-2); }
-.datenav { position: relative; display: flex; align-items: center; justify-content: center; gap: 2px; height: 28px; font-size: 12.5px; color: var(--text-3); } .datenav .icon { position: relative; width: 34px; height: 28px; min-width: 34px; min-height: 0; background: none; box-shadow: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--text-3); } .datenav .icon::after { content: ''; position: absolute; inset: -6px -5px; } .datenav .text { position: absolute; right: 2px; top: 0; height: 28px; min-height: 0; font-size: 12.5px; }
+.hello { margin: 4px 0 8px; } .hello h1 { margin: 0; font-size: 15px; line-height: 1.25; font-weight: 400; letter-spacing: -.005em; color: var(--text-2); }
+.away { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; font-size: 13.5px; font-weight: 600; } .away .text { position: relative; min-height: 0; font-size: 13px; font-weight: 400; } .away .text::after { content: ''; position: absolute; inset: -12px -10px; }
 .discipline { margin-bottom: 4px; }
 .app .habits { padding: 8px 16px 2px; } .habits .progs { display: flex; gap: 18px; padding: 2px 0 6px; } .prog { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--text-3); white-space: nowrap; } .prog b { font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; } .prog .bar { flex: 1; margin: 0; }
 .habits .std-row { display: flex; align-items: center; gap: 0; padding: 0; border-top: 1px solid var(--line); } .habits .mk { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 43px; padding: 0; text-align: left; }
@@ -360,3 +360,5 @@ button.tile { text-align: left; }
 .app #missionmap { padding: 10px 16px 14px; } #missionmap .daybar b { font-size: 15px; font-weight: 600; } #missionmap .daybar .icon { position: relative; width: 28px; height: 28px; min-width: 28px; min-height: 0; } #missionmap .daybar .icon::after { content: ''; position: absolute; inset: -8px -4px; } #missionmap .mg-grid { margin-top: 9px; gap: 6px; } #missionmap .mg-legend { margin-top: 11px; gap: 4px 12px; font-size: 11px; } #missionmap .mm-sum { margin-top: 12px; padding-top: 11px; }
 @media (max-width: 350px) { .app .homehead .brand-logo { height: 54px; } .homepage .maphead .subs { gap: 3px; } .homepage .maphead .subs button { padding: 5px 7px; font-size: 11.5px; } .homepage .maphead h2 { font-size: 14.5px; } .homepage .maphead { gap: 5px; } }
 @media (min-width: 900px) { .homehead, .hello, .discipline { max-width: 760px; } }
+.away > * { white-space: nowrap; } #missionmap .daybar b { white-space: nowrap; }
+@media (max-width: 350px) { .away { font-size: 12.5px; } .away .text { font-size: 12px; } #missionmap .daybar b { font-size: 13.5px; } #missionmap .daybar { gap: 5px; } }
