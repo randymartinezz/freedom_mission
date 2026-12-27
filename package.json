@@ -1,0 +1,16 @@
+{
+  "name": "freedom-mission",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test:db": "bash cloud/db.sh",
+    "test": "node --test tests/model.test.ts"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

@@ -1,0 +1,286 @@
+{
+ "balance": {
+  "assets": [],
+  "debts": [],
+  "estimatedEquity": [],
+  "monthlyIncome": 0
+ },
+ "position": [
+  {
+   "label": "Net Worth",
+   "target": 100000,
+   "kind": "up",
+   "metric": "netWorth"
+  },
+  {
+   "label": "Liquid Net Worth",
+   "target": 25000,
+   "kind": "floor0",
+   "metric": "liquidNetWorth"
+  },
+  {
+   "label": "Monthly Income",
+   "target": 10000,
+   "kind": "up",
+   "targetSuffix": "/mo",
+   "metric": "monthlyIncome"
+  },
+  {
+   "label": "Debt",
+   "target": 0,
+   "kind": "down",
+   "verb": "cleared",
+   "metric": "debt"
+  }
+ ],
+ "roadmap": [
+  100000,
+  250000,
+  500000,
+  1000000
+ ],
+ "goals": [
+  {
+   "id": "dads-car",
+   "label": "Family mission",
+   "name": "Dad's First Car",
+   "price": 6000,
+   "priceNote": "cash",
+   "purpose": "Buy my father his first car.",
+   "status": "Locked",
+   "image": "dadscar",
+   "unlock": [
+    "Consumer Debt = $0",
+    "$6,000 fully saved in cash",
+    "Emergency cash remains intact",
+    "No financing",
+    "Purchase must not reduce business operating capital"
+   ]
+  },
+  {
+   "id": "rolex",
+   "name": "Rolex Datejust",
+   "price": 15000,
+   "status": "Locked",
+   "image": "rolex",
+   "unlock": [
+    "$100,000 Net Worth",
+    "$50,000 Liquid Net Worth",
+    "$0 Consumer Debt",
+    "Purchase 100% Cash"
+   ]
+  },
+  {
+   "id": "corvette",
+   "name": "Corvette C8",
+   "price": 100000,
+   "status": "Locked",
+   "image": "corvette",
+   "unlock": [
+    "$300,000 Net Worth",
+    "$100,000+ Liquid Net Worth",
+    "$0 Consumer Debt",
+    "Emergency Reserve Complete",
+    "Business Capital Untouched"
+   ]
+  }
+ ],
+ "protect": [
+  {
+   "name": "Household",
+   "monthly": 1200
+  },
+  {
+   "name": "Parents",
+   "monthly": 300
+  },
+  {
+   "name": "Education",
+   "monthly": 250
+  }
+ ],
+ "businesses": [
+  {
+   "name": "MARTIN GROW",
+   "logo": "martingrow",
+   "mission": "First 10 Clients",
+   "value": 0,
+   "target": 10,
+   "unit": "clients",
+   "money": [
+    {
+     "label": "Revenue",
+     "value": 0,
+     "suffix": "/ mo"
+    }
+   ],
+   "milestones": [
+    {
+     "name": "Launch Sales",
+     "done": true
+    },
+    {
+     "name": "1st Client",
+     "at": 1
+    },
+    {
+     "name": "5 Clients",
+     "at": 5
+    },
+    {
+     "name": "10 Clients",
+     "at": 10
+    }
+   ],
+   "action": "Contact 10 qualified prospects"
+  },
+  {
+   "name": "MY MISSION",
+   "logo": "mymission",
+   "mission": "First 10 Paid Subscribers",
+   "value": 0,
+   "target": 10,
+   "unit": "subscribers",
+   "money": [
+    {
+     "label": "MRR",
+     "value": 0,
+     "suffix": "/ mo"
+    }
+   ],
+   "milestones": [
+    {
+     "name": "V1 Live",
+     "done": false
+    },
+    {
+     "name": "1st Paid Subscriber",
+     "at": 1
+    },
+    {
+     "name": "5 Paid Subscribers",
+     "at": 5
+    },
+    {
+     "name": "10 Paid Subscribers",
+     "at": 10
+    }
+   ],
+   "action": "Record remaining exercise videos"
+  },
+  {
+   "name": "VERANO DESERT",
+   "logo": "veranodesert",
+   "logoHeight": 64,
+   "mission": "4 Profitable Events / 12 Months",
+   "value": 0,
+   "target": 4,
+   "unit": "events",
+   "countLabel": "Events completed",
+   "showCurrentMilestone": false,
+   "money": [
+    {
+     "label": "Total revenue",
+     "value": 0
+    },
+    {
+     "label": "Total profit",
+     "value": 0
+    }
+   ],
+   "milestones": [
+    {
+     "name": "Event 1",
+     "at": 1
+    },
+    {
+     "name": "Event 2",
+     "at": 2
+    },
+    {
+     "name": "Event 3",
+     "at": 3
+    },
+    {
+     "name": "Event 4",
+     "at": 4
+    }
+   ],
+   "nextLabel": "Next event",
+   "action": "Placeholder"
+  }
+ ],
+ "vision": [
+  {
+   "id": "income",
+   "name": "Monthly Income",
+   "kind": "money",
+   "target": 10000,
+   "suffix": "/ month",
+   "image": "income",
+   "metric": "monthlyIncome"
+  },
+  {
+   "id": "books",
+   "name": "Books",
+   "kind": "count",
+   "current": 0,
+   "target": 24,
+   "suffix": "in 12 months",
+   "status": "in_progress",
+   "reading": {
+    "title": "Think and Grow Rich",
+    "status": "In progress"
+   },
+   "image": "books"
+  },
+  {
+   "id": "body",
+   "name": "Body",
+   "kind": "kg",
+   "direction": "down",
+   "from": null,
+   "current": null,
+   "target": 70,
+   "status": "in_progress",
+   "image": "gym"
+  },
+  {
+   "id": "family",
+   "name": "Family Experience",
+   "kind": "status",
+   "goal": "Take Parents on 1 Major Trip",
+   "status": "not_started",
+   "image": "trip"
+  }
+ ],
+ "standard": [
+  {
+   "id": "build",
+   "name": "Martin Capital",
+   "desc": "Future wealth"
+  },
+  {
+   "id": "work",
+   "name": "Legendary",
+   "desc": "Current income",
+   "na": true
+  },
+  {
+   "id": "train",
+   "name": "Train",
+   "desc": "Physical capacity",
+   "na": true
+  },
+  {
+   "id": "read",
+   "name": "Read",
+   "desc": "Knowledge"
+  },
+  {
+   "id": "reflect",
+   "name": "Mindset",
+   "desc": "Mental clarity"
+  }
+ ]
+}
