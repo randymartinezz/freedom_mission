@@ -409,6 +409,7 @@ var targetOn = (s, m) => latest(plan(s).targets, m) ?? {
 	savings: 0,
 	investment: 0
 };
+var repeats = (l) => l.until !== l.from;
 var home = (s, t) => entity(s, t.entity).kind !== "business";
 /** Dollars a ledger record moved for a plan line of this kind. */
 function moved(s, t, kind) {
@@ -481,33 +482,25 @@ function month(s, m) {
 	const sum = (test, f) => rows.filter(test).reduce((n, r) => n + f(r), 0);
 	const inc = (r) => r.line.kind === "income", exp = (r) => r.line.kind === "expense", g = targetOn(s, m);
 	const expected = sum(inc, (r) => r.planned), received = sum(inc, (r) => r.actual) + looseUsd.income;
-	const min = sum((r) => exp(r) && r.t.level !== "life", (r) => r.planned), life = sum((r) => exp(r) && r.t.level === "life", (r) => r.planned);
-	const budget = min + life, spent = sum(exp, (r) => r.actual) + looseUsd.expense;
-	const step = (key, amount) => ({
-		key,
-		amount,
-		left: Math.max(0, amount - received),
-		progress: amount ? Math.min(1, received / amount) : 0
+	const base = sum((r) => exp(r) && repeats(r.line), (r) => {
+		const u = latest(r.line.terms, m) ?? r.t;
+		return toUsd(s, u.amount, u.cur, at(m));
 	});
+	const budget = sum(exp, (r) => r.planned), spent = sum(exp, (r) => r.actual) + looseUsd.expense;
 	return {
 		rows,
 		loose,
 		looseUsd,
 		expected,
 		received,
-		min,
-		life,
+		base,
 		budget,
 		spent,
 		savings: g.savings,
 		investment: g.investment,
 		projected: expected - budget,
 		actual: received - spent,
-		steps: [
-			step("min", min),
-			step("life", budget),
-			step("growth", budget + g.savings + g.investment)
-		]
+		goal: budget + g.savings + g.investment
 	};
 }
 function sound(p) {
@@ -743,11 +736,6 @@ function budget(c, m) {
 	const x = month(c.s, m), any = x.rows.length > 0, targets = Boolean(x.savings || x.investment);
 	if (!any) c.miss.push(`No hay presupuesto para ${m}.`);
 	if (!targets) c.miss.push(`No hay meta de ahorro o inversión para ${m}.`);
-	const NAME = {
-		min: "Mínimo indispensable",
-		life: "Estilo de vida",
-		growth: "Crecimiento patrimonial"
-	};
 	return {
 		month: m,
 		income: {
@@ -760,7 +748,8 @@ function budget(c, m) {
 			outside_plan: $(x.looseUsd.expense),
 			used_percent: x.budget ? pct(x.spent / x.budget) : null
 		},
-		break_even: known(any, x.budget),
+		break_even: known(any, x.base),
+		break_even_note: "Gastos que se repiten cada mes, sin extraordinarios.",
 		result: {
 			projected: known(any, x.projected),
 			actual: $(x.actual)
@@ -769,17 +758,18 @@ function budget(c, m) {
 			savings: targets ? $(x.savings) : null,
 			investment: targets ? $(x.investment) : null
 		},
-		levels: x.steps.map((y) => ({
-			level: NAME[y.key],
-			cumulative_amount: known(any, y.amount),
-			covered_percent_by_received_income: y.amount ? pct(y.progress) : null,
-			missing: known(any, y.left)
-		})),
+		monthly_income_target: {
+			amount: known(any || targets, x.goal),
+			received: $(x.received),
+			missing: known(any || targets, Math.max(0, x.goal - x.received)),
+			covered_percent: x.goal ? pct(Math.min(1, x.received / x.goal)) : null,
+			made_of: "gastos planificados del mes, ahorro e inversión"
+		},
 		lines: x.rows.map((r) => ({
 			name: r.t.name,
 			type: r.line.kind === "income" ? "ingreso" : "gasto",
 			category: es(r.t.category),
-			...r.line.kind === "expense" ? { level: r.t.level === "life" ? "Estilo de vida" : "Mínimo indispensable" } : {},
+			...r.line.kind === "expense" ? { extraordinary: !repeats(r.line) } : {},
 			projected: $(r.planned),
 			actual: $(r.actual)
 		}))
@@ -979,7 +969,7 @@ var TOOLS = {
 		run: (c) => money(c, "expense")
 	},
 	get_budget_performance: {
-		about: "Plan contra realidad de un mes: punto de equilibrio y los tres niveles acumulados.",
+		about: "Plan contra realidad de un mes: punto de equilibrio y meta mensual de ingresos.",
 		args: ["workspace", "month"],
 		run: (c) => budget(c, c.a.month ?? c.to.slice(0, 7))
 	},

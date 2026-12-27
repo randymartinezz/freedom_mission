@@ -7,7 +7,14 @@ import { prefs } from './store.ts';
 
 export const hv = { day: M.today(), month: M.today().slice(0, 7), habit: '' };
 export const side = () => ctx.space;
-export const st = () => ctx[side()];
+/** Whose record a habit is. The couple's also show in private, as the same record. */
+export const owner = (id: string): 'personal' | 'shared' => (id ? (ctx.shared.habits!.some((h) => h.id === id) ? 'shared' : 'personal') : side());
+/** To read only. In private: my habits, plus the couple's with nothing but my own marks. */
+export function st(): M.State {
+  if (side() === 'shared') return ctx.shared;
+  const a = ctx.personal, b = ctx.shared, mine = '|' + ctx.me;
+  return { ...a, habits: [...a.habits!, ...b.habits!], marks: [...a.marks!, ...b.marks!.filter((m) => m.id.endsWith(mine))] };
+}
 const who = (): H.Slot[] => (side() === 'shared' ? H.SLOTS : [ctx.me]);
 const SAY: Record<H.Status, [string, string]> = { both: ['✓✓', 'Los dos'], randy: ['R', 'Solo Randy'], sol: ['S', 'Solo Sol'], none: ['✕', 'Ninguno'], pending: ['…', 'Pendiente'], rest: ['–', 'Descanso'] };
 const SOLO: Record<string, [string, string]> = { yes: ['✓', 'Cumplido'], none: ['✕', 'Sin cumplir'], pending: ['…', 'Pendiente'], rest: ['–', 'Descanso'] };
@@ -32,7 +39,7 @@ function dayView(list: H.Habit[]): string {
     const due = H.due(h, d), ok = due && H.did(st(), h.id, d, ctx.me), theirs = due && H.did(st(), h.id, d, other), open = due && can;
     const body = `<span class="std-dot ${ok ? 'done' : ''}${due ? '' : 'shut'}">${due ? '<i></i>' : LOCK}</span><span class="grow"><span class="std-name">${esc(h.name)}</span><span class="std-desc">${due ? esc(h.criteria || h.category) : d === t ? 'Hoy no toca' : 'No tocaba'}</span></span>`;
     return `<div class="std-row habit ${ok ? 'on' : ''}${due ? '' : ' rest'}">${open ? `<button type="button" class="mk" aria-pressed="${ok}" data-do="mark" data-id="${h.id}|${d}">${body}</button>` : `<div class="mk">${body}${due ? `<span class="sr">${ok ? 'Cumplido' : 'Sin cumplir'}</span>` : ''}</div>`}
-      ${shared && due ? `<span class="with ${theirs ? 'on' : ''}">${H.WHO[other]}<small>${theirs ? '✓ Cumplido' : d < t ? 'Sin cumplir' : 'Pendiente'}</small></span>` : ''}<button type="button" class="ed" data-do="habit" data-id="${h.id}" aria-label="Editar ${esc(h.name)}">›</button></div>`;
+      ${shared && due ? `<span class="with ${theirs ? 'on' : ''}">${H.WHO[other]}<small>${theirs ? '✓ Cumplido' : d < t ? 'Sin cumplir' : 'Pendiente'}</small></span>` : !shared && owner(h.id) === 'shared' ? '<span class="with"><small>En pareja</small></span>' : ''}<button type="button" class="ed" data-do="habit" data-id="${h.id}" aria-label="Editar ${esc(h.name)}">›</button></div>`;
   };
   const people = shared ? H.SLOTS : [ctx.me], count = (w: H.Slot, l: string[]) => { const x = tally(l, w); return `${x.done} / ${x.due}`; }, name = (w: H.Slot) => (shared ? H.WHO[w] : 'Hábitos');
   return `${daybar('day', d === t ? 'Hoy, ' + day(d) : longDay(d), d < t)}<div class="card card-lg habits">${here.map(row).join('')}
@@ -72,14 +79,14 @@ function stats(list: H.Habit[], all: H.Habit[]): string {
 }
 /** Today first, then the map, then how consistent it has been. */
 export function tracker(): string {
-  const all = st().habits!, list = H.active(st()), off = all.filter((h) => h.archived), v = prefs.sub.cal ?? 'map';
+  const all = st().habits!, list = H.active(st()), off = all.filter((h) => h.archived && owner(h.id) === side()), v = prefs.sub.cal ?? 'map';
   return `<div class="stackv">${all.length ? `${dayView(all)}<div class="row-end">${btn('new-habit', 'Nuevo hábito')}</div>
     <div class="maphead"><h2>Mapa de la misión</h2>${tabs('cal', v, [['map', 'Mapa'], ['month', 'Mes'], ['week', 'Semana']])}</div>${v === 'month' ? monthView(all) : v === 'week' ? weekView(all) : mapView(all)}${stats(list, all)}` : `<p class="empty">${side() === 'shared' ? 'Agreguen el primer hábito.' : 'Agrega los hábitos que solo tú verás.'}</p><div class="row-end">${btn('new-habit', 'Nuevo hábito')}</div>`}
     ${off.length ? head('Archivados') + `<div class="card list">${off.map((h) => `<div class="li"><button type="button" class="hit" data-do="habit" data-id="${h.id}"><span class="l"><span class="t">${esc(h.name)}</span><span class="s">Hasta el ${day(M.addDays(h.archived!, -1))}. Su historial se conserva.</span></span></button></div>`).join('')}</div>` : ''}</div>`;
 }
 
 export function habitForm(id = ''): Form {
-  const s = st(), h = s.habits!.find((x) => x.id === id), shared = side() === 'shared', r = ctx.personal.reminders!.find((x) => x.id === id), last = h && h.days[Object.keys(h.days).sort().pop()!];
+  const s = ctx[owner(id)], h = s.habits!.find((x) => x.id === id), shared = owner(id) === 'shared', r = ctx.personal.reminders!.find((x) => x.id === id), last = h && h.days[Object.keys(h.days).sort().pop()!];
   return {
     title: h ? h.name : 'Nuevo hábito', what: 'Hábito guardado', values: { name: h?.name ?? '', category: h?.category ?? 'General', criteria: h?.criteria ?? '', days: (last ?? [1, 2, 3, 4, 5]).join(''), start: h?.start ?? M.today(), time: r?.time ?? '' },
     fields: () => [{ n: 'name', label: 'Nombre' }, { n: 'category', label: 'Categoría' }, { n: 'criteria', label: 'Cuándo cuenta', opt: true }, { n: 'days', label: 'Días', t: 'days' }, ...(h && h.start <= M.today() ? [] : [{ n: 'start', label: 'Empieza el', t: 'date' } as const]),

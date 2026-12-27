@@ -8,7 +8,6 @@ import * as AS from './aim-screen.ts';
 import * as HS from './habit-screen.ts';
 import * as RS from './review-screen.ts';
 import * as WS from './wish-screen.ts';
-import { levels } from './plan-screen.ts';
 import { btn, cash, day, esc, head, line, meter, monthName, rows, tabs, tile, type Row } from './ui.ts';
 import { ctx, now, ours, rich } from './ctx.ts';
 import { prefs } from './store.ts';

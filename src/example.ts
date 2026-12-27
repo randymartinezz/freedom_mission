@@ -29,14 +29,14 @@ export function example(): { personal: M.State; shared: M.State } {
   for (let i = -2; i <= 0; i++) { const m = M.addMonths(m0, i); spend('Vivienda', `${m}-02`, 700, 'Alquiler'); spend('Supermercado', `${m}-06`, 210, 'Supermercado'); spend('Restaurantes', `${m}-14`, 95, 'Cena'); }
 
   // each plan repeats what its invented ledger already shows, so it adds no figures of its own
-  const seen = (w: M.State, e: string, kind: 'income' | 'expense', life: string[]) => {
+  const seen = (w: M.State, e: string, kind: 'income' | 'expense') => {
     for (const [id, usd] of M.flow(w, e, M.addMonths(m0, -1)).byCategory) {
       const c = M.account(w, id); if (c.cls !== kind) continue;
-      const l = P.add(w, kind, m0, { name: M.es(c.name), amount: usd, cur: 'USD', category: M.es(c.name), ...(kind === 'expense' ? { level: life.includes(c.name) ? 'life' : 'min' } : {}) }, true), t = w.txs.find((x) => x.date.startsWith(m0) && x.kind === kind && x.lines.some((y) => y.a === id));
+      const l = P.add(w, kind, m0, { name: M.es(c.name), amount: usd, cur: 'USD', category: M.es(c.name) }, true), t = w.txs.find((x) => x.date.startsWith(m0) && x.kind === kind && x.lines.some((y) => y.a === id));
       if (t) P.link(w, l, m0, t.id);
     }
   };
-  seen(s, me, 'income', []); seen(s, me, 'expense', ['Suscripciones']); seen(u, home, 'expense', ['Restaurantes']);
+  seen(s, me, 'income'); seen(s, me, 'expense'); seen(u, home, 'expense');
   const pay = P.plan(s).lines[0], t0 = P.termsOn(pay, m0)!;
   pay.sharedAs = P.share(u, undefined, 'randy', m0, { name: 'Ingreso de Randy', planned: t0.amount, received: P.done(s, pay, m0).reduce((n, d) => n + d.usd, 0), date: now });
 

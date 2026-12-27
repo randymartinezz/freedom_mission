@@ -47,11 +47,10 @@ function money(c: Ctx, cls: 'income' | 'expense') {
 function budget(c: Ctx, m: string) {
   const x = P.month(c.s, m), any = x.rows.length > 0, targets = Boolean(x.savings || x.investment);
   if (!any) c.miss.push(`No hay presupuesto para ${m}.`); if (!targets) c.miss.push(`No hay meta de ahorro o inversión para ${m}.`);
-  const NAME = { min: 'Mínimo indispensable', life: 'Estilo de vida', growth: 'Crecimiento patrimonial' };
   return { month: m, income: { projected: known(any, x.expected), received: $(x.received) }, expenses: { budgeted: known(any, x.budget), spent: $(x.spent), outside_plan: $(x.looseUsd.expense), used_percent: x.budget ? pct(x.spent / x.budget) : null },
-    break_even: known(any, x.budget), result: { projected: known(any, x.projected), actual: $(x.actual) }, targets: { savings: targets ? $(x.savings) : null, investment: targets ? $(x.investment) : null },
-    levels: x.steps.map((y) => ({ level: NAME[y.key], cumulative_amount: known(any, y.amount), covered_percent_by_received_income: y.amount ? pct(y.progress) : null, missing: known(any, y.left) })),
-    lines: x.rows.map((r) => ({ name: r.t.name, type: r.line.kind === 'income' ? 'ingreso' : 'gasto', category: es(r.t.category), ...(r.line.kind === 'expense' ? { level: r.t.level === 'life' ? 'Estilo de vida' : 'Mínimo indispensable' } : {}), projected: $(r.planned), actual: $(r.actual) })) };
+    break_even: known(any, x.base), break_even_note: 'Gastos que se repiten cada mes, sin extraordinarios.', result: { projected: known(any, x.projected), actual: $(x.actual) }, targets: { savings: targets ? $(x.savings) : null, investment: targets ? $(x.investment) : null },
+    monthly_income_target: { amount: known(any || targets, x.goal), received: $(x.received), missing: known(any || targets, Math.max(0, x.goal - x.received)), covered_percent: x.goal ? pct(Math.min(1, x.received / x.goal)) : null, made_of: 'gastos planificados del mes, ahorro e inversión' },
+    lines: x.rows.map((r) => ({ name: r.t.name, type: r.line.kind === 'income' ? 'ingreso' : 'gasto', category: es(r.t.category), ...(r.line.kind === 'expense' ? { extraordinary: !P.repeats(r.line) } : {}), projected: $(r.planned), actual: $(r.actual) })) };
 }
 function liquidity(c: Ctx) {
   const e = M.main(c.s).id, p = M.position(c.s, e), b = M.balances(c.s), list = c.s.accounts.filter((a) => a.entity === e && M.isCash(a));
@@ -84,7 +83,7 @@ export const TOOLS: Record<string, Tool> = {
     return { income_real: known(any, f.income), expenses_real: known(any, f.expense), result_real: known(any, f.income - f.expense), ...(c.a.compare ? { comparison: { period: { from: a, to: b }, income: change(f.income, o.income), expenses: change(f.expense, o.expense) } } : {}), ...(c.rich ? { net_worth: known(any, p.netWorth) } : {}), debt: $(p.debt), receivable_not_counted_as_cash: $(p.toCollect), liquidity: liquidity(c), budget: { ...budget(c, c.to.slice(0, 7)), lines: undefined } }; } },
   get_income_by_source: { about: 'Ingresos realmente cobrados, por entidad, categoría y fuente.', args: ['workspace', 'from', 'to', 'compare'], run: (c) => money(c, 'income') },
   get_expense_breakdown: { about: 'Gastos reales por entidad y categoría.', args: ['workspace', 'from', 'to', 'compare'], run: (c) => money(c, 'expense') },
-  get_budget_performance: { about: 'Plan contra realidad de un mes: punto de equilibrio y los tres niveles acumulados.', args: ['workspace', 'month'], run: (c) => budget(c, c.a.month ?? c.to.slice(0, 7)) },
+  get_budget_performance: { about: 'Plan contra realidad de un mes: punto de equilibrio y meta mensual de ingresos.', args: ['workspace', 'month'], run: (c) => budget(c, c.a.month ?? c.to.slice(0, 7)) },
   get_cash_flow_forecast: { about: 'Efectivo proyectado con pagos, cobros y recurrentes pendientes. Es proyección, no dinero recibido.', args: ['workspace', 'days'], run: (c) => {
     const n = c.a.days ?? 90, l = own(c.s).flatMap((e) => M.ahead(c.s, e.id, M.addDays(c.T, n))), at = (d: number) => own(c.s).reduce((t, e) => t + M.forecast(c.s, e.id, d), 0);
     if (!l.length) c.miss.push('No hay movimientos esperados registrados.');

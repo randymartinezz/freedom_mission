@@ -4,6 +4,7 @@
 import * as M from './model.ts';
 
 /** `min` is what cannot be left out; `life` is the lifestyle on top of it. */
+/** An earlier split of expenses. Kept in old records, no longer asked or used. */
 export type Level = 'min' | 'life';
 export type Terms = { name: string; amount: number; cur: M.Cur; category: string; day?: number; level?: Level };
 export type Line = {
@@ -50,7 +51,6 @@ export function valid(kind: Line['kind'], t: Terms) {
   if (!t.name.trim()) throw new Error('Escribe un nombre');
   if (!Number.isInteger(t.amount) || t.amount <= 0) throw new Error('Escribe un monto mayor que cero');
   if (t.day !== undefined && !(Number.isInteger(t.day) && t.day >= 1 && t.day <= 31)) throw new Error('El día va del 1 al 31');
-  if (kind === 'expense' && t.level !== 'min' && t.level !== 'life') throw new Error('Elige si es indispensable o de estilo de vida');
 }
 export function add(s: M.State, kind: Line['kind'], m: string, t: Terms, every: boolean, more: Partial<Line> = {}): Line {
   valid(kind, t);
@@ -143,11 +143,10 @@ export function share(us: M.State, id: string | undefined, by: string, m: string
 /** A closed month keeps the exchange rate it closed with. */
 const at = (m: string) => { const e = M.monthEnd(m), t = M.today(); return e < t ? e : t; };
 export type Row = { line: Line; t: Terms; planned: number; actual: number };
-export type Step = { key: 'min' | 'life' | 'growth'; amount: number; left: number; progress: number };
 export type Month = {
   rows: Row[]; loose: { income: M.Tx[]; expense: M.Tx[] }; looseUsd: { income: number; expense: number };
-  expected: number; received: number; min: number; life: number; budget: number; spent: number; savings: number; investment: number;
-  projected: number; actual: number; steps: Step[];
+  expected: number; received: number; /** What living as today costs every month, without extraordinary expenses. */ base: number; budget: number; spent: number; savings: number; investment: number;
+  projected: number; actual: number; /** All planned expenses plus savings and investment, each counted once. */ goal: number;
 };
 export function month(s: M.State, m: string): Month {
   const rows: Row[] = [];
@@ -163,12 +162,9 @@ export function month(s: M.State, m: string): Month {
   const sum = (test: (r: Row) => boolean, f: (r: Row) => number) => rows.filter(test).reduce((n, r) => n + f(r), 0);
   const inc = (r: Row) => r.line.kind === 'income', exp = (r: Row) => r.line.kind === 'expense', g = targetOn(s, m);
   const expected = sum(inc, (r) => r.planned), received = sum(inc, (r) => r.actual) + looseUsd.income;
-  const min = sum((r) => exp(r) && r.t.level !== 'life', (r) => r.planned), life = sum((r) => exp(r) && r.t.level === 'life', (r) => r.planned);
-  const budget = min + life, spent = sum(exp, (r) => r.actual) + looseUsd.expense;
-  // each level contains the one before it, so an expense is counted once; only money received moves them
-  const step = (key: Step['key'], amount: number): Step => ({ key, amount, left: Math.max(0, amount - received), progress: amount ? Math.min(1, received / amount) : 0 });
-  return { rows, loose, looseUsd, expected, received, min, life, budget, spent, savings: g.savings, investment: g.investment, projected: expected - budget, actual: received - spent,
-    steps: [step('min', min), step('life', budget), step('growth', budget + g.savings + g.investment)] };
+  const base = sum((r) => exp(r) && repeats(r.line), (r) => { const u = latest(r.line.terms, m) ?? r.t; return M.toUsd(s, u.amount, u.cur, at(m)); });
+  const budget = sum(exp, (r) => r.planned), spent = sum(exp, (r) => r.actual) + looseUsd.expense;
+  return { rows, loose, looseUsd, expected, received, base, budget, spent, savings: g.savings, investment: g.investment, projected: expected - budget, actual: received - spent, goal: budget + g.savings + g.investment };
 }
 export const fromMoney = (s: M.State) => s.recurring.filter((r) => !r.off && M.entity(s, r.entity).kind !== 'business' && !plan(s).lines.some((l) => l.rec === r.id));
 

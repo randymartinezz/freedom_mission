@@ -24,7 +24,7 @@ test('las quince consultas responden en ambos espacios, sin escribir y sin inven
 });
 test('las cifras son las de la app', () => {
   const o = ask('get_financial_overview', { compare: true }).data; assert.deepEqual([o.income_real, o.expenses_real, o.net_worth, o.liquidity.total, o.receivable_not_counted_as_cash], [2000, 300, 6700, 6700, 700]);
-  const b = ask('get_budget_performance').data; assert.deepEqual([b.break_even, b.levels[0].missing, b.targets.savings, b.expenses.outside_plan], [1000, 0, null, 300]);
+  const b = ask('get_budget_performance').data; assert.deepEqual([b.break_even, b.monthly_income_target.missing, b.targets.savings, b.expenses.outside_plan], [1000, 0, null, 300]);
   assert.equal(ask('get_income_by_source').data.items[0].category, 'Salario'); assert.equal(ask('get_expense_breakdown', { from: '2020-01-01', to: '2020-01-31' }).data.total, 0);
 });
 test('sin datos responde null y dice qué falta', () => {

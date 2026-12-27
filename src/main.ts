@@ -16,6 +16,7 @@ import * as W from './wishes.ts';
 import * as RS from './review-screen.ts';
 import * as S from './screens.ts';
 import * as pin from './pin.ts';
+import { morph } from './morph.ts';
 import * as store from './store.ts';
 import * as C from './cloud.ts';
 import * as A from './access.ts';
@@ -116,9 +117,11 @@ function toast(message: string) {
 
 const brand = (small: string) => `<div class="lock-brand"><h1 class="has-logo">${V.brandMark()}</h1><p>${esc(small)}</p><div class="hair"></div></div>`;
 const message = () => (note ? `<p class="err-msg" role="alert">${esc(note)}</p>` : '');
+/** Each key holds a system switch: touching it is the only way an iPhone lets a web app tick. */
+const key = (k: number | string) => `<label class="key${k === 'del' ? ' ghost' : ''}" role="button" data-key="${k}"${k === 'del' ? ' aria-label="Borrar"' : ''}><span>${k === 'del' ? '⌫' : k}</span><input type="checkbox" switch tabindex="-1" aria-hidden="true"></label>`;
 function pinPad(title: string, foot: string) {
   return `<div class="lock">${brand(title)}<div style="width:100%"><div class="dots ${note ? 'err shake' : ''}">${Array.from({ length: PIN_LENGTH }, (_, i) => `<i class="${i < digits.length ? 'on' : ''}"></i>`).join('')}</div>
-    <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<button class="key" data-key="${k}">${k}</button>`).join('')}<span></span><button class="key" data-key="0">0</button><button class="key ghost" data-key="del" aria-label="Borrar">⌫</button></div><div class="lock-foot">${message() || foot}</div></div></div>`;
+    <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}<span></span>${key(0)}${key('del')}</div><div class="lock-foot">${message() || foot}</div></div></div>`;
 }
 function gateView(): string {
   if (gate === 'account') return A.view();
@@ -132,7 +135,7 @@ function gateView(): string {
 }
 const ICONS: Record<string, string> = {
   home: '<path d="M3 11.2 12 4l9 7.2M5.5 10v9.5h13V10" stroke-linecap="round" stroke-linejoin="round"/>', money: '<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5" stroke-linecap="round" stroke-linejoin="round"/>',
-  planner: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8.500 3v4M15.500 3v4M9.500 10v10M4 15h16" stroke-linecap="round"/>', wealth: '<path d="M6.2 4h11.6l3.2 5-9 11-9-11zM3 9h18M9 9l3 11M15 9l-3 11" stroke-linejoin="round"/>',
+  planner: '<path d="M12 3v18M16.800 7.200C16 5.800 14.300 5 12.200 5 9.400 5 7.300 6.300 7.300 8.500c0 5 9.700 2.200 9.700 7 0 2.200-2.200 3.500-5 3.500-2.300 0-4.200-.9-5-2.500" stroke-linecap="round" stroke-linejoin="round"/>', wealth: '<path d="M6.2 4h11.6l3.2 5-9 11-9-11zM3 9h18M9 9l3 11M15 9l-3 11" stroke-linejoin="round"/>',
   vision: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.8"/>'
 };
 const nav = () => `<nav class="nav" aria-label="Principal">${TABS().map(([t, n]) => `<button type="button" class="${prefs.tab === t ? 'on' : ''}" data-tab="${t}"${prefs.tab === t ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">${ICONS[t]}</svg><span>${n}</span></button>`).join('')}</nav><button type="button" class="plus" data-do="quick" aria-label="Agregar movimiento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg></button>`;
@@ -145,15 +148,15 @@ function screen(): string {
   return t === 'money' ? S.moneyScreen() : t === 'planner' ? PS.planner(S.top('Planificador', false)) : t === 'wealth' ? S.wealth() : t === 'vision' ? S.vision() : t === 'settings' ? S.settings(pin.hasPin(), C.on ? C.me : null) : S.home();
 }
 function render() {
-  if (gate !== 'open') { app.className = 'app'; app.innerHTML = gateView(); return; }
+  if (gate !== 'open') { app.className = 'app'; morph(app, gateView()); return; }
   app.className = 'app wide';
-  app.innerHTML = `${now().example ? `<div class="sample">Datos inventados. ${btn('restart', 'Salir', '', 'text')}</div>` : ''}<main${ui.form ? ' inert' : ''}>${spaces()}${screen()}</main>${nav()}<div id="sheet">${sheet()}</div>`;
+  morph(app, `${now().example ? `<div class="sample">Datos inventados. ${btn('restart', 'Salir', '', 'text')}</div>` : ''}<main${ui.form ? ' inert' : ''}>${spaces()}${screen()}</main>${nav()}<div id="sheet">${sheet()}</div>`);
 }
 function redraw() { const y = window.scrollY; render(); window.scrollTo(0, y); }
 /** Redraws only the sheet, so typing and scrolling are not lost. */
 function drawSheet(focus = '') {
   const was = document.querySelector('.sheet'), at = was?.scrollTop ?? 0;
-  document.getElementById('sheet')!.innerHTML = sheet();
+  morph(document.getElementById('sheet')!, sheet());
   document.querySelector('main')?.toggleAttribute('inert', Boolean(ui.form));
   document.body.style.overflow = ui.form ? 'hidden' : '';
   const el = document.querySelector<HTMLElement>('.sheet');
@@ -243,9 +246,13 @@ const actions: Record<string, (id: string) => unknown> = {
   'plan-pick': (key) => { const [l, t] = key.split('|'); commit('Movimiento vinculado al plan', () => P.link(now(), P.plan(now()).lines.find((x) => x.id === l)!, PS.pv.month, t)); redraw(); open(() => PF.line(l)); toast('Vinculado'); },
   'plan-unlink': (id) => { const l = P.plan(now()).proofs.find((x) => x.id === id)!.line; commit('Movimiento desvinculado', () => { const p = P.plan(now()); p.proofs = p.proofs.filter((x) => x.id !== id); }); redraw(); open(() => PF.line(l)); },
   'plan-today': () => { PS.pv.month = M.today().slice(0, 7); redraw(); },
-  'new-habit': () => open(() => HS.habitForm()), habit: (id) => open(() => HS.habitForm(id)),
-  mark: (key) => { const [id, d] = key.split('|'), w = HS.st(), h = w.habits!.find((x) => x.id === id)!, was = structuredClone(w.marks!); try { H.toggle(w, h, d, ctx.me); } catch (e) { w.marks = was; throw e; } keep(); redraw(); },
-  archive: (id) => { commit('Hábito archivado o reactivado', () => { const h = now().habits!.find((x) => x.id === id)!; if (h.archived) { delete h.archived; h.days[M.today()] = h.days[Object.keys(h.days).sort().pop()!]; } else h.archived = M.today(); }); close(); redraw(); },
+  'new-habit': () => open(() => HS.habitForm()), habit: (id) => open(() => ({ ...HS.habitForm(id), space: HS.owner(id) })),
+  mark: (key) => { const [id, d] = key.split('|'), w = ctx[HS.owner(id)], h = w.habits!.find((x) => x.id === id)!, was = structuredClone(w.marks!); try { H.toggle(w, h, d, ctx.me); } catch (e) { w.marks = was; throw e; } keep(); redraw(); },
+  archive: (id) => {
+    const was = ctx.space; ctx.space = HS.owner(id);
+    try { commit('Hábito archivado o reactivado', () => { const h = now().habits!.find((x) => x.id === id)!; if (h.archived) { delete h.archived; h.days[M.today()] = h.days[Object.keys(h.days).sort().pop()!]; } else h.archived = M.today(); }); } finally { ctx.space = was; refresh(); }
+    close(); redraw();
+  },
   remind: (id) => { const h = HS.st().habits!.find((x) => x.id === id)!, r = ctx.personal.reminders!.find((x) => x.id === id)!; return download(`${h.id}.ics`, H.calendarFile(h, r.time), 'text/calendar'); },
   'new-aim': () => open(() => AS.aimForm()), aim: (id) => open(() => AS.aimView(id)), 'edit-aim': (id) => open(() => AS.aimForm(id)), 'drop-aim': (id) => open(() => sure('¿Eliminar esta meta?', 'Se quita del tablero junto con su historial.', 'Eliminar', () => { now().aims = now().aims!.filter((a) => a.id !== id); })),
   'new-wish': (c) => open(() => WS.form('', { category: c, collection: undefined })), 'new-plan': () => open(() => WS.form('', { year: String(Number(M.today().slice(0, 4)) + 1), status: 'Planificado', priority: Math.max(0, ...now().wishes!.map((w) => w.priority ?? 0)) + 1 })), wish: (id) => open(() => WS.view(id)), 'edit-wish': (id) => open(() => WS.form(id)), 'wish-fund': (id) => open(() => WS.fundForm(id)), 'wish-got': (id) => open(() => WS.gotForm(id)),
@@ -296,7 +303,7 @@ document.addEventListener('click', (e) => {
   const hit = (e.target as Element).closest<HTMLElement>('[data-key],[data-tab],[data-sub],[data-go],[data-month],[data-plan],[data-track],[data-review],[data-day-open],[data-seg],[data-day],[data-pic],[data-nopic],[data-do]');
   if (!hit) return;
   const d = hit.dataset;
-  if (d.key) return void press(d.key);
+  if (d.key) { if (e.target instanceof HTMLInputElement) return; navigator.vibrate?.(10); return void press(d.key); }
   if (d.tab) return show(d.tab);
   if (d.go) { const [t, x] = d.go.split(':'); prefs.sub[t] = x; return show(t); }
   if (d.sub) {

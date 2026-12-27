@@ -89,7 +89,6 @@ select option { background: #1c1c1f; color: #fff; }
 @keyframes lift { from { transform: translateY(46px); opacity: 0; } }
 
 button, .mini { transition: transform .18s var(--ease), background-color .18s; }
-.mini:active, .icon:active, .plus:active, .key:active, .go:active, .subs button:active, .nav button:active, .std-done:active { transform: scale(.95); }
 
 @media (min-width: 900px) {
   .app.wide { padding-left: 236px; }
@@ -315,3 +314,7 @@ button.tile { text-align: left; }
 .mm-dot.part { background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); border: 1.5px solid var(--accent); } .mm-dot.rest { background: var(--recovery); border: 0; } .mm-dot.pending { background: none; border: 1.5px solid #fff; } .mm-dot.miss { background: none; border: 1.5px solid rgba(255, 255, 255, .42); } .mm-dot.future { background: rgba(255, 255, 255, .13); border: 0; } .mm-dot.before { background: none; border: 1px dotted rgba(255, 255, 255, .22); }
 #missionmap .mm-legend { flex-wrap: wrap; gap: 8px 14px; } #missionmap .mm-legend .mm-dot { width: 9px; height: 9px; flex: none; margin: 0; box-shadow: none; }
 #missionmap .text { font-size: 13px; } .goalbar { display: grid; gap: 9px; margin: 4px 0 12px; }
+
+/* still: a touch changes what it must and nothing else moves */
+*, *::before, *::after { animation: none !important; transition: none !important; } .key:active, .enter:not(:disabled):active { transform: none; }
+.key { position: relative; display: grid; place-items: center; cursor: pointer; } .key input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }

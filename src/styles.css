@@ -1061,11 +1061,6 @@ h1.has-logo {
   transition: background 0.15s var(--ease), transform 0.12s var(--ease);
 }
 
-.key:active {
-  background: rgba(255, 255, 255, 0.1);
-  transform: scale(0.94);
-}
-
 .key.ghost {
   border-color: transparent;
   background: none;

@@ -19,16 +19,15 @@ const base = () => {
   return { ...x, pay, rent };
 };
 
-test('los tres niveles se acumulan y cada gasto cuenta una vez', () => {
-  const { s } = base(), m = P.month(s, NOW);
-  assert.deepEqual(m.steps.map((x) => x.amount), [100000, 140000, 170000]);
-  assert.deepEqual([m.budget, m.projected, m.savings + m.investment], [140000, 160000, 30000]);
+test('equilibrio, resultado y meta cuentan cada gasto una vez', () => {
+  const { s } = base(); P.add(s, 'expense', NOW, t('Reparación', 50000), false); const m = P.month(s, NOW);
+  assert.deepEqual([m.base, m.budget, m.projected, m.goal], [140000, 190000, 110000, 220000]); assert.deepEqual([P.month(s, next(1)).base, P.month(s, next(1)).budget], [140000, 140000]);
 });
-test('lo proyectado no avanza ningún nivel; lo recibido sí', () => {
-  const { s, pay, cash } = base();
-  assert.deepEqual(P.month(s, NOW).steps.map((x) => x.left), [100000, 140000, 170000]);
-  P.record(s, pay, NOW, { account: cash, amount: 120000, date: T });
-  assert.deepEqual(P.month(s, NOW).steps.map((x) => x.left), [0, 20000, 50000]);
+test('subir un gasto solo este mes no sube el equilibrio, y los registros con nivel anterior siguen iguales', () => {
+  const { s, rent } = base(); P.edit(rent, NOW, t('Alquiler', 130000), false); const m = P.month(s, NOW); assert.deepEqual([m.base, m.budget], [140000, 170000]); assert.equal(P.plan(s).lines[2].terms[NOW].level, 'life');
+});
+test('lo proyectado no es recibido', () => {
+  const { s, pay, cash } = base(); assert.equal(P.month(s, NOW).received, 0); P.record(s, pay, NOW, { account: cash, amount: 120000, date: T }); assert.equal(P.month(s, NOW).received, 120000);
 });
 test('un movimiento registrado desde el plan existe una sola vez', () => {
   const { s, rent, cash, e } = base(), n = s.txs.length, tx = P.record(s, rent, NOW, { account: cash, amount: 95000, date: T });
@@ -73,12 +72,12 @@ test('lo recurrente sigue adelante y los meses cerrados no cambian', () => {
 test('un plan con división anterior se convierte sin perder el original ni cargar lo de Sol', () => {
   const old: any = { lines: [{ id: 'a', kind: 'expense', owner: 'shared', from: NOW, skip: [], only: {}, terms: { [NOW]: { name: 'Renta', amount: 100, cur: 'USD', category: 'x', payer: 'randy', split: { mode: 'percent', randy: 50 } } } }, { id: 'b', kind: 'expense', owner: 'sol', from: NOW, skip: [], only: {}, terms: { [NOW]: { name: 'Sol', amount: 7, cur: 'USD', category: 'x' } } }], proofs: [{ id: 'q', line: 'b', month: NOW, amount: 7, cur: 'USD', date: T }], targets: { randy: { [NOW]: { savings: 3, investment: 0 } }, sol: {} }, share: 50 };
   const s = M.blank('personal'); s.planner = JSON.parse(JSON.stringify(old)); P.ready(s);
-  const m = P.month(s, NOW); assert.deepEqual([m.min, m.savings, P.plan(s).lines.length, P.plan(s).proofs.length], [100, 3, 1, 0]);
+  const m = P.month(s, NOW); assert.deepEqual([m.budget, m.savings, P.plan(s).lines.length, P.plan(s).proofs.length], [100, 3, 1, 0]);
   assert.deepEqual(P.plan(s).old, old); assert.equal(JSON.stringify(P.plan(s).lines).includes('split'), false);
   const again = JSON.stringify(s.planner); P.ready(s); assert.equal(JSON.stringify(s.planner), again);
 });
 test('pesos y euros se planifican en su moneda y se reportan en dólares', () => {
-  const { s } = start(); M.setRate(s, T, 'DOP', 60, 'x'); P.add(s, 'expense', NOW, t('Luz', 600000, { cur: 'DOP' }), true); assert.equal(P.month(s, NOW).min, 10000);
+  const { s } = start(); M.setRate(s, T, 'DOP', 60, 'x'); P.add(s, 'expense', NOW, t('Luz', 600000, { cur: 'DOP' }), true); assert.equal(P.month(s, NOW).budget, 10000);
 });
 test('el cierre conserva cada versión y pide motivo para corregir', () => {
   const { s, spend } = start(), m = next(-1), d = m + '-10'; spend(1000, d);
