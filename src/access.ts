@@ -20,7 +20,7 @@ export function view(): string {
   const wrap = (title: string, body: string) => `<div class="lock">${host.brand(title)}${body}</div>`;
   const form = (body: string) => `<form class="gate access" data-form="access" novalidate>${body}</form>`;
   switch (step.at) {
-    case 'wait': return wrap('Construye tu vida.', '');
+    case 'wait': return `<div class="lock welcome">${host.brand('Construye tu vida.')}</div>`;
     case 'signin': return wrap('Acceso privado', form(`${input('email', 'Correo', 'email', 'username')}${input('password', 'Contraseña', 'password', 'current-password')}${err()}${go('Entrar')}${btn('a-forgot', 'Olvidé mi contraseña', '', 'link')}`));
     case 'forgot': return wrap('Recuperar acceso', form(`${input('email', 'Correo', 'email', 'username')}${err()}${go('Enviar enlace')}${btn('a-signin', 'Volver', '', 'link')}`));
     case 'code': return wrap('Segundo factor', form(`${input('code', 'Código de tu autenticador', 'text', 'one-time-code')}${err()}${go('Continuar')}${btn('a-out', 'Usar otra cuenta', '', 'link')}`));
@@ -38,15 +38,20 @@ export function view(): string {
 function to(s: Step, why = '') { step = s; note = why; busy = false; host.draw(); }
 function local(): M.State | null { try { const s = store.load(); return s && !s.example ? P.ready(s) : null; } catch { return null; } }
 
-export async function start(h: Host) { host = h; await C.connect(); await proceed(); }
+/** The welcome stays long enough to be read, once per opening. */
+let until = 0;
+const welcomed = async () => { const left = until - Date.now(); until = 0; if (left > 0) await new Promise((r) => setTimeout(r, left)); };
+export async function start(h: Host) { host = h; until = Date.now() + 1600; await C.connect(); await proceed(); }
 let link = C.fromLink;
 export async function proceed() {
   to({ at: 'wait' });
   try {
     const w = await C.where();
+    if (w !== 'in') await welcomed();
     if (w === 'out') return to({ at: 'signin' }, link ? 'Ese enlace ya no sirve. Pide otro.' : '');
     if (typeof w === 'object') return to({ at: 'code', factor: w.factor });
     const me = await C.identify();
+    if (link || !me.password_set) await welcomed();
     if (link || !me.password_set) return to({ at: 'password' });
     await C.open();
     // only Randy has earlier data; Sol always begins with an empty space
@@ -63,6 +68,7 @@ async function ready() {
   const mine = C.stateOf('personal')!, old = C.me!.slot === 'randy' ? store.oldDays() : {};
   const next = P.ready({ ...structuredClone(mine), days: { ...old, ...mine.days } }), moved = H.unify(next, C.stateOf('shared'), C.me!.slot);
   if (moved || Object.keys(old).some((d) => !mine.days[d])) await C.save('personal', next);
+  await welcomed();
   if (C.asked && !answered) {
     const r = await C.request(C.asked);
     if ('go' in r) return void location.assign(r.go);

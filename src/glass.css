@@ -328,3 +328,4 @@ button.tile { text-align: left; }
 .plan .cap > * { background-clip: padding-box; }
 .app .homehead .brand-logo { height: 44px; } .habits { padding-top: 6px !important; } .habits .std-desc { margin-top: 1px; line-height: 1.25; } .habits .std-name { line-height: 1.25; } .discipline { margin-bottom: 6px; }
 .discipline h2 { white-space: nowrap; font-size: clamp(16px, 5.1vw, 20px); }
+.welcome { justify-content: center; } .welcome .lock-brand { margin: 0; padding: 0; } .welcome .brand-logo { height: auto; width: min(300px, 74vw); } .app .welcome .lock-brand p { font-size: 13px; }
