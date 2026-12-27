@@ -5,3 +5,4 @@ dist
 !.env.example
 *-datos*.json
 *-backup-*.json
+!.env.production
