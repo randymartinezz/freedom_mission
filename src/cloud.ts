@@ -85,7 +85,7 @@ async function read(id: string): Promise<Held> {
   const rows = await all('records', id, 'collection,id,data,version,deleted_at', ['collection', 'id']);
   const live = rows.filter((r) => !r.deleted_at).map((r) => ({ c: r.collection, id: r.id, data: r.data }));
   return { id, state: R.join(live), versions: new Map(rows.map((r) => [`${r.collection}/${r.id}`, r.version])),
-    seen: new Map(rows.filter((r) => !r.deleted_at).map((r) => [`${r.collection}/${r.id}`, { text: R.text(r.data), v: r.version }])) };
+    seen: new Map(rows.filter((r) => !r.deleted_at).map((r) => [`${r.collection}/${r.id}`, { text: R.print(r.data), v: r.version }])) };
 }
 export async function refresh() { for (const w of Object.keys(spaces) as Space[]) spaces[w] = await read(spaces[w]!.id); }
 
@@ -97,7 +97,7 @@ export async function save(w: Space, s: State) {
     for (const x of list) {
       const k = R.name(x);
       h.versions.set(k, v[k]);
-      if (x.data === null) h.seen.delete(k); else h.seen.set(k, { text: R.text(x.data), v: v[k] });
+      if (x.data === null) h.seen.delete(k); else h.seen.set(k, { text: R.print(x.data), v: v[k] });
     }
   }
   h.state = s;
@@ -107,7 +107,7 @@ export async function migrate(w: Space, s: State): Promise<number> {
   if (spaces[w]!.state) throw new Error('Este espacio ya tiene datos.');
   await save(w, s);
   const back = await read(spaces[w]!.id), sent = R.split(s);
-  if (back.seen.size !== sent.size || [...sent].some(([k, r]) => back.seen.get(k)?.text !== R.text(r.data))) throw new Error('La copia no coincide. Tus datos siguen intactos en este dispositivo.');
+  if (back.seen.size !== sent.size || [...sent].some(([k, r]) => back.seen.get(k)?.text !== R.print(r.data))) throw new Error('La copia no coincide. Tus datos siguen intactos en este dispositivo.');
   spaces[w] = back;
   return sent.size;
 }

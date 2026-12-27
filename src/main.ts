@@ -46,7 +46,8 @@ let sending = false;
 /** One save at a time, newest state wins, and a failed one stays queued. */
 async function send() {
   if (gate !== 'open') return;
-  for (const w of SPACES) waiting.set(w, structuredClone(ctx[w]));
+  // shared first: if it is refused, the private half of the same change is not saved either
+  for (const w of ['shared', 'personal'] as Space[]) { waiting.delete(w); waiting.set(w, structuredClone(ctx[w])); }
   await flush();
 }
 async function flush() {
@@ -61,8 +62,8 @@ async function flush() {
     } catch (e: any) {
       if (/fetch|network|load failed/i.test(String(e?.message))) { unsaved(); break; }
       // refused by the database: show what is really stored
-      waiting.delete(w);
-      try { await C.refresh(); shut(); adopt({ [w]: structuredClone(C.stateOf(w)!) }); redraw(); } catch { unsaved(); }
+      waiting.clear();
+      try { await C.refresh(); shut(); adopt({ personal: structuredClone(C.stateOf('personal')!), shared: structuredClone(C.stateOf('shared')!) }); redraw(); } catch { unsaved(); }
       toast(e?.code === 'P0409' || /conflict/.test(String(e?.message)) ? 'Hubo un cambio desde otro dispositivo. Ya ves lo más reciente; repite el tuyo.' : C.say(e));
     }
   }

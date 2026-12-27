@@ -19,6 +19,8 @@ export function between(s: M.State, from: string, to: string): { income: number;
     for (const l of t.lines) { const c = M.account(s, l.a).cls; if (c === 'income') { r.income -= l.usd; hit = true; } if (c === 'expense') { r.expense += l.usd; hit = true; } }
     if (hit) r.count++;
   }
+  // income someone chose to share: it lives in the plan, without a transaction
+  for (const x of s.planner ? P.plan(s).proofs : []) if (x.amount && x.date && x.date >= from && x.date <= to) { r.income += M.toUsd(s, x.amount, x.cur ?? 'USD', x.date); r.count++; }
   return r;
 }
 export function picture(s: M.State, m: string): Picture {

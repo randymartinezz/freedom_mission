@@ -17,7 +17,8 @@ export function split(s: State): Map<string, Rec> {
   };
   for (const c in KEY) ((s as any)[c] ?? []).forEach((item: any, n: number) => put(c, KEY[c](item), { n, item }));
   for (const d in s.days) put('days', d, { item: s.days[d] });
-  s.log.forEach((item, n) => put('log', `${item.at}|${n}`, { n, item }));
+  // two people write history at once: each line is named by its moment and author, never by its place
+  s.log.forEach((item) => { const id = `${item.at}|${(item as any).by ?? ''}`; let k = 0; while (out.has(`log/${id}|${k}`)) k++; put('log', `${id}|${k}`, { n: 0, item }); });
   s.planner?.lines.forEach((item, n) => put('plan_lines', item.id, { n, item }));
   s.planner?.proofs.forEach((item, n) => put('plan_proofs', item.id, { n, item }));
   put('meta', 'main', { format: s.format, version: s.version, board: s.board, planner: s.planner ? { targets: s.planner.targets, ...(s.planner.old ? { old: s.planner.old } : {}) } : null });
@@ -39,11 +40,13 @@ export function text(x: any): string {
   if (x && typeof x === 'object') return `{${Object.keys(x).filter((k) => x[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + text(x[k])).join()}}`;
   return JSON.stringify(x);
 }
+/** What counts as a change: the content. The place in the list moves when the other person adds or removes something. */
+export const print = (data: any): string => text({ ...data, n: undefined });
 export type Seen = Map<string, { text: string; v: number }>;
 export type Change = { c: string; id: string; v: number; data: any };
 export function changes(now: Map<string, Rec>, seen: Seen, versions: Map<string, number>): Change[] {
   const out: Change[] = [];
-  for (const [k, r] of now) if (seen.get(k)?.text !== text(r.data)) out.push({ c: r.c, id: r.id, v: versions.get(k) ?? 0, data: r.data });
+  for (const [k, r] of now) if (seen.get(k)?.text !== print(r.data)) out.push({ c: r.c, id: r.id, v: versions.get(k) ?? 0, data: r.data });
   for (const [k, x] of seen) if (!now.has(k)) { const i = k.indexOf('/'); out.push({ c: k.slice(0, i), id: k.slice(i + 1), v: x.v, data: null }); }
   return out;
 }

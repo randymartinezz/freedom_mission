@@ -52,6 +52,7 @@ test('compartir un ingreso envía nombre y montos, nada más', () => {
   const m = P.month(us, NOW); assert.deepEqual([m.expected, m.received, us.txs.length, P.plan(us).lines.length], [200000, 80000, 0, 1]);
   P.share(us, id, 'randy', next(1), { name: 'Ingreso', planned: 210000, received: 0, date: T });
   assert.deepEqual([P.month(us, NOW).expected, P.month(us, next(1)).expected, P.month(us, next(2)).expected], [200000, 210000, 0]);
+  assert.equal(R.between(us, NOW + '-01', T).income, 80000);
   assert.deepEqual(Object.keys(P.plan(us).proofs[0]).sort(), ['amount', 'cur', 'date', 'id', 'line', 'month']);
 });
 test('un gasto del hogar pagado con dinero propio no crea deuda ni duplica', () => {
