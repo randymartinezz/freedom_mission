@@ -112,3 +112,30 @@ export async function migrate(w: Space, s: State): Promise<number> {
   return sent.size;
 }
 export const history = async (w: Space) => all('audit', spaces[w]!.id, '*', ['id']);
+
+/* ---------------------------------------------------------------- the assistant */
+
+/** Set when ChatGPT sent the person here to ask permission. */
+export const asked = location.pathname.replace(/\/$/, '') === '/oauth/consent' ? new URLSearchParams(location.search).get('authorization_id') : null;
+const CHATGPT = ['chatgpt.com', 'platform.openai.com'];
+export async function request(id: string): Promise<{ host: string; name: string } | { go: string }> {
+  const d = must(await sb.auth.oauth.getAuthorizationDetails(id));
+  const host = new URL('authorization_id' in d ? d.redirect_uri : d.redirect_url).hostname;
+  if (!CHATGPT.includes(host)) throw new Error('Esa app no está permitida. Solo se puede conectar ChatGPT.');
+  if ('authorization_id' in d) return { host, name: d.client.name };
+  // approved earlier: honoured only while it has not been switched off here
+  if (!(await connected())) { await revoke(); throw new Error('Quitaste ese permiso. Vuelve a conectar desde ChatGPT para darlo otra vez.'); }
+  return { go: d.redirect_url };
+}
+export async function decide(id: string, yes: boolean): Promise<string> {
+  if (yes) { const { error } = await sb.rpc('connector_allow', { allow: true }); if (error) throw error; }
+  return must(yes ? await sb.auth.oauth.approveAuthorization(id, { skipBrowserRedirect: true }) : await sb.auth.oauth.denyAuthorization(id, { skipBrowserRedirect: true })).redirect_url;
+}
+export const connected = async (): Promise<boolean> => { const { data, error } = await sb.rpc('connector_allowed'); if (error) throw error; return Boolean(data); };
+export const visits = async (): Promise<{ tool: string; at: string }[]> => must(await sb.from('connector_access').select('tool,at').order('at', { ascending: false }).range(0, 29));
+/** The switch closes the door at once; removing the grants also ends their sessions. */
+export async function revoke() {
+  const { error } = await sb.rpc('connector_allow', { allow: false }); if (error) throw error;
+  const { data } = await sb.auth.oauth.listGrants();
+  for (const g of data ?? []) await sb.auth.oauth.revokeGrant({ clientId: g.client.id });
+}

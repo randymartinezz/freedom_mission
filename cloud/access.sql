@@ -93,3 +93,34 @@ reset role; insert into public.members select t.ws('randy@test.dev'), id from au
 set role authenticated; select t.login('sol@test.dev', 'aal2');
 select t.is((select count(*)::int from public.records where collection = 'wishes') + (select count(*)::int from public.audit where collection = 'wishes'), 0, 'not even with a wrong membership');
 reset role; delete from public.members m using auth.users u where u.id = m.user_id and u.email = 'sol@test.dev' and m.workspace_id = t.ws('randy@test.dev');
+
+-- the read-only connector
+create function t.agent(e text, sid uuid, aal text default 'aal1') returns void language sql security definer as
+  $$ select set_config('request.jwt.claims', json_build_object('sub', (select id from auth.users where email = e), 'aal', aal, 'client_id', 'chatgpt', 'session_id', sid)::text, false) $$;
+insert into auth.sessions select ('00000000-0000-0000-0000-00000000000' || (case email when 'randy@test.dev' then '1' else '2' end))::uuid, id from auth.users where email in ('randy@test.dev', 'sol@test.dev');
+grant execute on all functions in schema t to authenticated;
+set role authenticated;
+select t.agent('randy@test.dev', '00000000-0000-0000-0000-000000000001');
+select t.fails($$select public.connector_read('hello')$$, 'connector before permission');
+select t.fails($$select public.connector_allow(true)$$, 'connector allows itself');
+select t.login('randy@test.dev'); select t.fails($$select public.connector_read('hello')$$, 'app session on the connector'); select public.connector_allow(true);
+select t.agent('randy@test.dev', '00000000-0000-0000-0000-000000000001');
+select t.is((select count(*)::int from public.records) + (select count(*)::int from public.audit) + (select count(*)::int from public.people) + (select count(*)::int from public.workspaces), 0, 'connector reads no table');
+select t.fails($$select t.put(t.ours(), 'goals', 'z', 0, '{}')$$, 'connector writes');
+select t.fails($$insert into public.connector_access (user_id, client, tool) values (auth.uid(), 'x', 'x')$$, 'connector forges the log');
+select t.is((public.connector_read('get_financial_goals') #>> '{slot}'), 'randy', 'connector knows who');
+select t.is(public.connector_read('get_financial_goals')::text like '%secret%', false, 'connector sees Sol');
+select t.is(public.connector_read('get_financial_goals')::text like '%"wishes"%', true, 'connector sees acquisitions');
+select t.agent('randy@test.dev', '00000000-0000-0000-0000-000000000009'); select t.fails($$select public.connector_read('hello')$$, 'ended session');
+select t.agent('sol@test.dev', '00000000-0000-0000-0000-000000000002', 'aal2'); select t.fails($$select public.connector_read('hello')$$, 'permission is per person');
+select t.login('sol@test.dev', 'aal2'); select public.connector_allow(true); select t.is((select count(*)::int from public.connector_access), 0, 'Sol sees Randy log');
+select t.agent('sol@test.dev', '00000000-0000-0000-0000-000000000002'); select t.fails($$select public.connector_read('hello')$$, 'second factor skipped');
+select t.agent('sol@test.dev', '00000000-0000-0000-0000-000000000002', 'aal2');
+select t.is(public.connector_read('get_financial_goals')::text like '%"wishes"%', false, 'Sol connector sees acquisitions');
+select t.is(public.connector_read('get_financial_goals')::text like '%secret%', true, 'Sol connector sees her own');
+select t.agent('randy@test.dev', '00000000-0000-0000-0000-000000000001');
+select count(public.connector_read('hello')) from generate_series(1, 117); select t.fails($$select public.connector_read('hello')$$, 'rate limit');
+select t.login('randy@test.dev'); select t.is((select count(*)::int from public.connector_access), 120, 'every read is written down'); select public.connector_allow(false);
+reset role; delete from public.connector_access; set role authenticated;
+select t.agent('randy@test.dev', '00000000-0000-0000-0000-000000000001'); select t.fails($$select public.connector_read('hello')$$, 'revoked');
+reset role;

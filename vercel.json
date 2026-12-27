@@ -24,5 +24,19 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/.well-known/oauth-protected-resource",
+      "destination": "/oauth-resource.json"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/api/mcp",
+      "destination": "/oauth-resource.json"
+    },
+    {
+      "source": "/oauth/consent",
+      "destination": "/index.html"
+    }
   ]
 }

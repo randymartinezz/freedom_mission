@@ -20,7 +20,7 @@ import * as store from './store.ts';
 import * as C from './cloud.ts';
 import * as A from './access.ts';
 import { ctx, now, type Space, ours, rich } from './ctx.ts';
-import { btn, esc, sheet, ui, type Form } from './ui.ts';
+import { btn, esc, sheet, ui, type Form, rows } from './ui.ts';
 import { example } from './example.ts';
 
 const app = document.getElementById('app')!, { prefs } = store, SPACES: Space[] = ['personal', 'shared'];
@@ -217,6 +217,11 @@ const later = (title: string, button: string, form: Omit<Form, 'title' | 'button
 const actions: Record<string, (id: string) => unknown> = {
   ...A.actions, close, open: () => go('open'),
   space: (w) => { if (w === ctx.space) return; ctx.space = w as Space; prefs.scope = M.main(now()).id; S.view.find = ''; refresh(); render(); window.scrollTo(0, 0); },
+  assistant: async () => {
+    const on = await C.connected(), l = on ? await C.visits() : [];
+    open(() => ({ title: 'ChatGPT', button: 'Quitar permiso', fields: () => [{ n: 'x', label: on ? 'Tiene permiso para leer tu espacio personal y lo que tienen en pareja. No puede cambiar nada.' : 'No está conectado. La conexión se inicia desde ChatGPT y aquí decides si la permites.', t: 'note' }],
+      ...(on ? { later: async () => { await C.revoke(); return 'Permiso quitado'; }, extra: () => `<div class="more"><span class="label">Últimas consultas</span>${rows(l.filter((v) => v.tool !== 'hello').map((v) => ({ title: v.tool.replace(/^get_/, '').replace(/_/g, ' '), sub: new Date(v.at).toLocaleString('es-DO', { dateStyle: 'medium', timeStyle: 'short', timeZone: M.zone() }) })), 'Todavía ninguna.')}</div>` } : {}) }));
+  },
   resend: () => flush(), leave: () => leave(),
   password: () => later('Cambiar contraseña', 'Guardar', { fields: () => [{ n: 'new', label: 'Contraseña nueva', t: 'password' }, { n: 'again', label: 'Repítela', t: 'password' }], later: async (v) => { if (v.new !== v.again) throw new Error('Las contraseñas no coinciden.'); await C.setPassword(v.new ?? ''); return 'Contraseña cambiada'; } }),
   factor: async () => { const f = await C.newFactor(); later('Segundo factor', 'Activar', { fields: () => [{ n: 'x', label: `Agrega esta clave a tu app de autenticación y escribe el código que te dé: ${f.secret}`, t: 'note' }, { n: 'code', label: 'Código', t: 'number' }], extra: () => `<div class="more"><div><a class="mini" href="${esc(f.uri)}">Abrir autenticador</a></div></div>`, later: async (v) => { await C.code(f.id, (v.code ?? '').trim()); return 'Segundo factor activado'; } }); },

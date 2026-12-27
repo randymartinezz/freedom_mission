@@ -1,0 +1,1 @@
+{"resource": "https://freedommission.vercel.app/api/mcp", "authorization_servers": ["https://hfisvroiasbparmvvbcf.supabase.co/auth/v1"], "bearer_methods_supported": ["header"], "resource_name": "Freedom Mission"}

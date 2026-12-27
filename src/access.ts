@@ -6,7 +6,7 @@ import * as P from './planner.ts';
 import { btn, cash, esc } from './ui.ts';
 import * as store from './store.ts';
 
-type Step = { at: 'wait' | 'signin' | 'forgot' | 'password' | 'bring' } | { at: 'code'; factor: string } | { at: 'done'; count: number; s: M.State } | { at: 'stuck' };
+type Step = { at: 'wait' | 'signin' | 'forgot' | 'password' | 'bring' } | { at: 'code'; factor: string } | { at: 'done'; count: number; s: M.State } | { at: 'stuck' } | { at: 'consent'; id: string; app: string };
 let step: Step = { at: 'wait' }, note = '', busy = false, email = '';
 export type Host = { brand: (t: string) => string; draw: () => void; enter: () => void };
 let host: Host;
@@ -30,6 +30,7 @@ export function view(): string {
         ${here ? btn('a-here', 'Usar los datos de este dispositivo', '', 'go') : ''}${btn('a-file', 'Elegir una copia de seguridad', '', here ? 'go alt' : 'go')}${err()}${btn('a-out', 'Salir', '', 'link')}</div>`);
     }
     case 'done': { const p = M.position(step.s, M.main(step.s).id); return wrap('Copia verificada', `<div class="gate"><p class="muted">${step.count} registros comprobados uno por uno. Patrimonio: ${cash(p.netWorth)}. Deuda: ${cash(p.debt)}. Movimientos: ${step.s.txs.length}. La copia de este dispositivo sigue aquí.</p>${btn('a-enter', 'Entrar', '', 'go')}</div>`); }
+    case 'consent': return wrap('Conectar ChatGPT', `<div class="gate"><p class="muted">Hola, ${esc(C.me?.name ?? '')}. ${esc(step.app)} pide consultar tu espacio personal y lo que tienen en pareja.</p><p class="muted">Solo puede leer. No puede cambiar nada, mover dinero ni ver lo privado de la otra persona. Lo que consulte llega a ChatGPT. Puedes quitar el permiso en Ajustes.</p>${err()}${btn('a-allow', busy ? 'Un momento' : 'Permitir solo lectura', '', 'go')}${btn('a-deny', 'No permitir', '', 'link')}</div>`);
     case 'stuck': return wrap('Construye tu vida.', `<div class="gate">${err()}${btn('a-again', 'Reintentar', '', 'go')}${btn('a-out', 'Salir', '', 'link')}</div>`);
   }
 }
@@ -57,8 +58,15 @@ async function ready() {
     try { await C.save('shared', M.blank('shared')); } catch { /* the other person started it at the same moment */ }
     await C.open();
   }
+  if (C.asked && !answered) {
+    const r = await C.request(C.asked);
+    if ('go' in r) return void location.assign(r.go);
+    return to({ at: 'consent', id: C.asked, app: 'ChatGPT' });
+  }
   host.enter();
 }
+let answered = false;
+const decide = (yes: boolean) => run(async () => { if (step.at !== 'consent') return; const url = await C.decide(step.id, yes); answered = true; location.assign(url); });
 async function bring(s: M.State) {
   if (s.example) throw new Error('Esa copia es del ejemplo, no de tus datos.');
   s.days = { ...store.oldDays(), ...s.days };
@@ -71,7 +79,7 @@ async function run(f: () => Promise<unknown>) {
   try { await f(); } catch (e) { note = C.say(e); } finally { if (busy) { busy = false; host.draw(); } }
 }
 export const actions: Record<string, () => unknown> = {
-  'a-forgot': () => to({ at: 'forgot' }), 'a-signin': () => to({ at: 'signin' }), 'a-again': () => proceed(),
+  'a-forgot': () => to({ at: 'forgot' }), 'a-signin': () => to({ at: 'signin' }), 'a-again': () => proceed(), 'a-allow': () => decide(true), 'a-deny': () => decide(false),
   'a-out': async () => { await C.signOut(); to({ at: 'signin' }); },
   'a-here': () => run(() => bring(local()!)), 'a-enter': () => ready().catch((e) => to({ at: 'stuck' }, C.say(e))),
   'a-file': () => {
