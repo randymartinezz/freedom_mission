@@ -11,5 +11,5 @@ $AS "$BIN/pg_ctl" -D "$D/d" -o "-k $D -c listen_addresses=''" -w -l "$D/log" sta
 P="psql -h $D -U postgres -v ON_ERROR_STOP=1 -q"
 $P < auth_stub.sql
 for f in supabase/migrations/*.sql; do $P < "$f"; done
-$P < isolation.sql
+$P < access.sql
 echo "DATABASE TESTS PASSED"

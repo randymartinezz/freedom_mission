@@ -16,7 +16,7 @@ export const sub = (t: string, d: string) => prefs.sub[t] ?? d;
 /** Hand the current workspace to the screens and the Vision Board. */
 export function use(state: M.State, save: () => void) {
   s = state;
-  const me = s.entities.find((e) => e.kind === 'personal')!.id, p = M.position(s, me), $ = (n: number) => n / 100;
+  const me = M.main(s).id, p = M.position(s, me), $ = (n: number) => n / 100;
   const base = s.accounts.filter((a) => a.entity === me && a.cls === 'liability').reduce((n, a) => n + M.toUsd(s, a.baseline ?? 0, a.cur), 0);
   const goals = s.goals.map((g) => {
     const met = g.rules.map((r) => M.ruleMet(s, g, r)), got = M.saved(s, g.id);
@@ -202,14 +202,15 @@ function report(): string {
     ${head('Decisions', btn('new-decision', 'Add'))}${rows([...s.decisions].reverse().map((d) => ({ title: d.title, sub: `${day(d.date)} · ${d.reason}`, value: d.verdict })), 'Record important money decisions and why.')}`;
 }
 
-export function settings(pin: boolean): string {
+export function settings(pin: boolean, me: { name: string; role: string } | null): string {
   const t = sub('settings', 'report');
   const opt = (a: string, title: string, about: string): Row => ({ title, sub: about, act: a });
   const body = t === 'report' ? report()
     : t === 'entities' ? head('Entities', btn('entity', 'Add')) + rows(s.entities.map((e) => ({ title: e.name, sub: [e.kind, e.legal].filter(Boolean).join(' · '), value: e.share === null ? 'Set share' : e.share + '%', act: 'entity', id: e.id })), '')
       + head('Exchange rates', btn('rate', 'Add')) + rows([...s.rates].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 12).map((r) => ({ title: `1 USD = ${r.perUsd} ${r.cur}`, sub: `${day(r.date)} · ${r.source}` })), 'Add a rate to use pesos or euros.')
-      : head('Your data') + rows([opt('csv', 'Export the ledger', 'CSV for Excel or Google Sheets'), opt('backup', 'Download a backup', 'Everything, in one file'), opt('restore', 'Restore a backup', 'Replaces what is here'), opt('days', 'Import daily record', 'Adds days, keeps the ones you have')], '')
-      + head('Access') + rows([opt('pin', pin ? 'Change PIN' : 'Set a PIN', 'For this device'), ...(pin ? [opt('lock', 'Lock now', 'Asks for your PIN')] : []), opt('restart', s.example ? 'Leave the example' : 'Start over', s.example ? 'Then load your own data' : 'Erases this device. Download a backup first')], '')
+      : head('Your data') + rows([opt('csv', 'Export the ledger', 'CSV for Excel or Google Sheets'), opt('backup', 'Download a backup', 'Everything, in one file'), ...(me ? [] : [opt('restore', 'Restore a backup', 'Replaces what is here')]), opt('days', 'Import daily record', 'Adds days, keeps the ones you have')], '')
+      + (me ? head('Cuenta') + rows([{ title: me.name, sub: me.role === 'admin' ? 'Administrador' : 'Usuario' }, opt('password', 'Cambiar contraseña', 'Solo tú debes conocerla'), opt('factor', 'Activar segundo factor', 'Pide un código al entrar'), opt('leave', 'Cerrar sesión', 'En este dispositivo')], '') : '')
+      + head('Access') + rows([opt('pin', pin ? 'Change PIN' : 'Set a PIN', 'For this device'), ...(pin ? [opt('lock', 'Lock now', 'Asks for your PIN')] : []), ...(me ? [] : [opt('restart', s.example ? 'Leave the example' : 'Start over', s.example ? 'Then load your own data' : 'Erases this device. Download a backup first')])], '')
       + head('Change history') + rows([...s.log].reverse().slice(0, 25).map((l) => ({ title: l.what, sub: new Date(l.at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) })), 'No changes yet.');
   return `<div class="scroll">${top('Settings')}${tabs('settings', t, [['report', 'Report'], ['entities', 'Entities'], ['data', 'Data']])}${body}</div>`;
 }

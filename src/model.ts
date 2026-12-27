@@ -354,7 +354,7 @@ export const saved = (s: State, goal: string) =>
 
 export function ruleMet(s: State, g: Goal, r: Rule): boolean {
   if (!r.metric) return Boolean(r.met);
-  const p = position(s, s.entities.find((e) => e.kind === 'personal')!.id);
+  const p = position(s, main(s).id);
   const v = r.metric === 'saved' ? saved(s, g.id) : p[r.metric];
   return r.op === '<=' ? v <= r.value! : v >= r.value!;
 }
@@ -366,6 +366,9 @@ export function reserve(s: State, goal: string, acc: string, amount: number) {
   s.reserves = s.reserves.filter((r) => !(r.goal === goal && r.account === acc));
   if (amount) s.reserves.push({ goal, account: acc, amount });
 }
+
+/** The entity a workspace is about: Personal in a private one, the household in the shared one. */
+export const main = (s: State): Entity => s.entities.find((e) => e.kind === 'personal') ?? s.entities.find((e) => e.kind === 'family') ?? s.entities[0];
 
 /* ---------------------------------------------------------------- starting out */
 
@@ -391,6 +394,17 @@ export function addAccount(s: State, a: Omit<Account, 'id'>, opening: number, da
   s.accounts.push(acc);
   setValue(s, acc, opening, date, OPENING, 'opening');
   return acc;
+}
+
+/** A workspace with no figures at all. */
+export function blank(space: 'personal' | 'shared'): State {
+  const y = today().slice(0, 4), s: State = {
+    format: 'freedom-mission-app', version: 1, example: false, entities: [], accounts: [], txs: [], contacts: [], deals: [], tasks: [], bills: [], recurring: [], rates: [], goals: [], reserves: [], decisions: [],
+    board: { balance: { assets: [], debts: [], estimatedEquity: [], monthlyIncome: 0 }, position: [], roadmap: [], goals: [], protect: [], businesses: [], vision: [], standard: [] },
+    challenges: [{ start: `${y}-01-01`, end: `${y}-12-31` }], days: {}, log: []
+  };
+  if (space === 'personal') addEntity(s, 'personal', 'Personal'); else addEntity(s, 'family', 'Hogar').share = 100;
+  return s;
 }
 
 /** Builds a workspace from the original Freedom Mission data file. */
@@ -424,7 +438,7 @@ export function fromBoard(f: any, date: string): State {
 
 /** Collected personal income: the last full month that has any, else the original reference figure. */
 export function monthlyIncome(s: State): { usd: number; reference: boolean } {
-  const me = s.entities.find((e) => e.kind === 'personal')!.id;
+  const me = main(s).id;
   const last = flow(s, me, addMonths(today().slice(0, 7), -1)).income;
   return last ? { usd: last, reference: false } : { usd: Math.round((s.board.balance.monthlyIncome ?? 0) * 100), reference: true };
 }

@@ -283,7 +283,7 @@ export function txView(id: string): Form {
 /* ---------------------------------------------------------------- goals, vision, settings */
 
 export function reserveForm(goal: string): Form {
-  const g = s.goals.find((x) => x.id === goal)!, me = s.entities.find((e) => e.kind === 'personal')!.id;
+  const g = s.goals.find((x) => x.id === goal)!, me = M.main(s).id;
   const manual = g.rules.map((r, i) => [r, i] as const).filter(([r]) => !r.metric);
   const now = (a: string) => s.reserves.find((r) => r.goal === goal && r.account === a)?.amount;
   return {

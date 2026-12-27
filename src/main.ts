@@ -12,6 +12,8 @@ import * as pin from './pin.ts';
 import * as store from './store.ts';
 import { btn, esc, sheet, ui, type Form } from './ui.ts';
 import { example } from './example.ts';
+import * as C from './cloud.ts';
+import * as A from './access.ts';
 
 const app = document.getElementById('app')!;
 const { prefs } = store;
@@ -19,7 +21,8 @@ const TABS = ['home', 'money', 'planner', 'wealth', 'vision'] as const;
 const PIN_LENGTH = 4;
 
 let s: M.State | null = null;
-let gate: 'start' | 'newpin' | 'pin' | 'open' | 'broken' = 'start';
+let gate: 'start' | 'newpin' | 'pin' | 'open' | 'broken' | 'account' = 'start';
+let space: C.Space = 'personal';
 let first = '', digits = '', note = '', busy = false;
 const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -36,8 +39,52 @@ function refresh() {
   S.use(s!, keep);
 }
 function keep() {
+  if (C.on) return void send();
   if (!store.save(s!) && !s!.example) toast('This browser did not save it. Download a backup now.');
 }
+const waiting = new Map<C.Space, M.State>();
+let sending = false;
+/** One save at a time, newest state wins, and a failed one stays queued. */
+async function send() {
+  if (gate !== 'open') return;
+  waiting.set(space, structuredClone(s!));
+  await flush();
+}
+async function flush() {
+  if (sending) return;
+  sending = true;
+  while (waiting.size) {
+    const [w, state] = waiting.entries().next().value!;
+    try {
+      await C.save(w, state);
+      if (waiting.get(w) === state) waiting.delete(w);
+      document.querySelector('.unsaved')?.remove();
+    } catch (e: any) {
+      if (/fetch|network|load failed/i.test(String(e?.message))) { unsaved(); break; }
+      // refused by the database: show what is really stored
+      waiting.delete(w);
+      const other = e?.code === 'P0409' || /conflict/.test(String(e?.message));
+      try { await C.refresh(); if (w === space) { const now = C.stateOf(space); if (now) { ui.form = null; document.body.style.overflow = ''; adopt(structuredClone(now)); redraw(); } } } catch { unsaved(); }
+      toast(other ? 'Hubo un cambio desde otro dispositivo. Ya ves lo más reciente; repite el tuyo.' : C.say(e));
+    }
+  }
+  sending = false;
+}
+function unsaved() {
+  if (!document.querySelector('.unsaved')) document.body.insertAdjacentHTML('beforeend', `<div class="toast unsaved" role="alert">Sin guardar: no hay conexión. ${btn('resend', 'Reintentar', '', 'text')}</div>`);
+}
+function openSpace(w: C.Space) {
+  space = w;
+  adopt(structuredClone(C.stateOf(w)!));
+  prefs.scope = M.main(s!).id;
+}
+async function leave() {
+  if (waiting.size) { await flush(); if (waiting.size) return; }
+  await C.signOut();
+  pin.forgetPin(); s = null; prefs.scope = ''; prefs.last = {}; prefs.tab = 'home'; space = 'personal'; store.savePrefs();
+  gate = 'account'; A.actions['a-signin']();
+}
+
 /** All or nothing: a change that fails halfway leaves no trace. */
 function commit(what: string, change: () => void) {
   const before = structuredClone(s!);
@@ -71,6 +118,7 @@ function pinPad(title: string, foot: string) {
     <div class="lock-foot">${message() || foot}</div></div></div>`;
 }
 function gateView(): string {
+  if (gate === 'account') return A.view();
   if (gate === 'newpin') return pinPad(first ? 'Repeat the PIN' : 'Choose a PIN', s ? btn('open', 'Not now', '', 'link') : '');
   if (gate === 'pin') return pinPad('Build the life.', '');
   if (gate === 'broken') return `<div class="lock">${brand('Build the life.')}<div class="gate"><p class="muted">Your saved data could not be read. It has not been erased.</p>${btn('raw', 'Download it as it is', '', 'go')}${btn('restore', 'Restore a backup', '', 'go alt')}${message()}</div></div>`;
@@ -91,12 +139,13 @@ const nav = () => `<nav class="nav" aria-label="Main">${TABS.map((t) => `<button
 
 function screen(): string {
   const t = prefs.tab;
-  return t === 'money' ? S.moneyScreen() : t === 'planner' ? PS.planner(S.gear) : t === 'wealth' ? S.wealth() : t === 'vision' ? S.vision() : t === 'settings' ? S.settings(pin.hasPin()) : S.home();
+  return t === 'money' ? S.moneyScreen() : t === 'planner' ? PS.planner(S.gear) : t === 'wealth' ? S.wealth() : t === 'vision' ? S.vision() : t === 'settings' ? S.settings(pin.hasPin(), C.on ? { name: C.me!.name, role: C.me!.role } : null) : S.home();
 }
+const spaces = () => `<div class="space"><div class="switch n2" role="group" aria-label="Espacio">${([['personal', 'Personal'], ['shared', 'En pareja']] as const).map(([k, n]) => `<button type="button" class="${space === k ? 'on' : ''}" aria-pressed="${space === k}" data-do="space" data-id="${k}">${n}</button>`).join('')}</div></div>`;
 function render() {
   if (gate !== 'open') { app.className = 'app'; app.innerHTML = gateView(); return; }
   app.className = 'app wide';
-  app.innerHTML = `${s!.example ? `<div class="sample">Example data. ${btn('restart', 'Use mine', '', 'text')}</div>` : ''}<main${ui.form ? ' inert' : ''}>${screen()}</main>${nav()}<div id="sheet">${sheet()}</div>`;
+  app.innerHTML = `${s!.example ? `<div class="sample">Example data. ${btn('restart', 'Use mine', '', 'text')}</div>` : ''}<main${ui.form ? ' inert' : ''}>${C.on ? spaces() : ''}${screen()}</main>${nav()}<div id="sheet">${sheet()}</div>`;
 }
 /** Redraws only the sheet, so typing and scrolling are not lost. */
 function drawSheet(focus = '') {
@@ -188,6 +237,11 @@ const sure = (title: string, about: string, button: string, act: () => void): Fo
 const me = () => (prefs.scope === 'all' ? s!.entities[0].id : prefs.scope);
 const stamp = () => M.today();
 const actions: Record<string, (id: string) => unknown> = {
+  ...A.actions,
+  space: async (w) => { if (w === space) return; await flush(); if (waiting.size) return toast('Primero hay que guardar lo pendiente.'); openSpace(w as C.Space); S.view.find = ''; render(); window.scrollTo(0, 0); },
+  resend: () => flush(), leave: () => leave(),
+  password: () => open(() => ({ title: 'Cambiar contraseña', button: 'Guardar', fields: () => [{ n: 'new', label: 'Contraseña nueva', t: 'password' }, { n: 'again', label: 'Repítela', t: 'password' }], later: async (v) => { if (v.new !== v.again) throw new Error('Las contraseñas no coinciden.'); await C.setPassword(v.new ?? ''); return 'Contraseña cambiada'; } })),
+  factor: async () => { const f = await C.newFactor(); open(() => ({ title: 'Segundo factor', button: 'Activar', fields: () => [{ n: 'x', label: `Agrega esta clave a tu app de autenticación y escribe el código que te dé: ${f.secret}`, t: 'note' }, { n: 'code', label: 'Código', t: 'number' }], extra: () => `<div class="more"><div><a class="mini" href="${esc(f.uri)}">Abrir autenticador</a></div></div>`, later: async (v) => { await C.code(f.id, (v.code ?? '').trim()); return 'Segundo factor activado'; } })); },
   close, open: () => go('open'),
   quick: () => open(() => F.quick(me())),
   'new-account': () => open(() => F.accountForm(me(), 'cash')), 'new-asset': () => open(() => F.accountForm(me(), 'asset')), 'new-debt': () => open(() => F.accountForm(me(), 'debt')),
@@ -306,7 +360,9 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('submit', (e) => {
   e.preventDefault();
+  if ((e.target as HTMLFormElement).dataset.form === 'access') return A.submit(e.target as HTMLFormElement);
   const f = ui.form;
+  if (f?.later) return void f.later(ui.v).then((said) => { close(); toast(said); }, (x) => { ui.error = C.say(x); drawSheet(); });
   if (!f?.submit) return;
   try {
     commit(f.what ? `${f.what}${ui.v.memo || ui.v.name || ui.v.title ? ': ' + (ui.v.memo || ui.v.name || ui.v.title) : ''}` : f.title, () => f.submit!(ui.v));
@@ -350,19 +406,26 @@ let away = 0, shown = M.today();
 document.addEventListener('visibilitychange', () => {
   if (gate !== 'open') return;
   if (document.hidden) { away = Date.now(); return; }
+  if (C.on && !waiting.size && !ui.form) void C.refresh().then(() => { if (!waiting.size && !ui.form && gate === 'open') { adopt(structuredClone(C.stateOf(space)!)); redraw(); } }).catch(() => {});
   if (pin.hasPin() && Date.now() - away > 5 * 60000) { ui.form = null; return void actions.lock(''); }
   if (shown !== M.today()) { shown = M.today(); if (!ui.form) { refresh(); redraw(); } }
 });
 // Another tab saved: take its version instead of overwriting it.
 window.addEventListener('storage', (e) => {
-  if (e.key !== store.KEY || !s) return;
+  if (C.on || e.key !== store.KEY || !s) return;
   try { const next = store.load(); if (next) { adopt(next); if (gate === 'open') redraw(); } } catch { /* keep this one */ }
 });
 
-try {
+window.addEventListener('online', () => void flush());
+window.addEventListener('beforeunload', (e) => { if (waiting.size) e.preventDefault(); });
+
+if (C.on) {
+  gate = 'account';
+  void A.start({ brand, draw: () => { if (gate === 'account') render(); }, enter: () => { gate = 'open'; prefs.tab = 'home'; openSpace('personal'); if (pin.hasPin() && !pin.isOpen()) gate = 'pin'; render(); } }).catch(() => { document.querySelector('.lock')?.insertAdjacentHTML('beforeend', '<p class="err-msg">No se pudo cargar. Recarga la página.</p>'); });
+} else try {
   if (prefs.tab === 'crm') prefs.tab = 'planner';
   const saved = store.load();
   if (saved?.planner && !P.sound(saved.planner)) throw new Error('damaged');
   if (saved) { adopt(saved); gate = pin.hasPin() && !pin.isOpen() ? 'pin' : 'open'; }
 } catch { gate = 'broken'; }
-render();
+if (!C.on) render();

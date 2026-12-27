@@ -56,12 +56,14 @@ export function line(points: { x: string; y: number }[]): string {
 
 export type Values = Record<string, string>;
 export type Field = {
-  n: string; label: string; t?: 'money' | 'text' | 'date' | 'select' | 'number' | 'area' | 'check' | 'seg' | 'note' | 'email' | 'tel';
+  n: string; label: string; t?: 'money' | 'text' | 'date' | 'select' | 'number' | 'area' | 'check' | 'seg' | 'note' | 'email' | 'tel' | 'password';
   o?: [string, string][]; v?: string; opt?: boolean; hint?: string; max?: string;
 };
 export type Form = {
   title: string; button?: string; values?: Values; fields: (v: Values) => Field[];
-  submit?: (v: Values) => void; extra?: (v: Values) => string; what?: string;
+  submit?: (v: Values) => void;
+  /** For work that needs the server: resolves to what to say. */
+  later?: (v: Values) => Promise<string>; extra?: (v: Values) => string; what?: string;
 };
 export const ui: { form: Form | null; v: Values; error: string; back: Element | null } = { form: null, v: {}, error: '', back: null };
 
@@ -88,5 +90,5 @@ export function sheet(): string {
     <header><h2 id="sheet-t">${esc(f.title)}</h2>${btn('close', 'Close', '', 'link')}</header>
     <form data-form="sheet" novalidate>${f.fields(ui.v).map(field).join('')}
     ${ui.error ? `<p class="err-msg" role="alert">${esc(ui.error)}</p>` : ''}
-    ${f.submit ? `<button class="go">${esc(f.button ?? 'Save')}</button>` : ''}</form>${f.extra?.(ui.v) ?? ''}</section>`;
+    ${f.submit || f.later ? `<button class="go">${esc(f.button ?? 'Save')}</button>` : ''}</form>${f.extra?.(ui.v) ?? ''}</section>`;
 }

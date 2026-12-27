@@ -311,7 +311,7 @@ function photo(image, alt, opts) {
 // Equal spacing between milestones, so the bar reads instantly instead of
 // being technically proportional and visually useless at the low end.
 function levelProgress(v, levels) {
-  if (v === null || v === undefined) return 0;
+  if (v === null || v === undefined || !levels.length) return 0;
   var prev = 0;
   for (var i = 0; i < levels.length; i++) {
     if (v < levels[i]) {

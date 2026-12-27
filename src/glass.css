@@ -212,3 +212,14 @@ button.hit::after, .today::after {
 .gridtable.four th:first-child { width: 37%; }
 .bars .bar + .row-between { margin-top: 7px; }
 .mini { flex: none; white-space: nowrap; }
+
+/* ---- accounts ---- */
+.space { padding: calc(var(--sat) + 16px) var(--pad) 0; }
+.space + .scroll { padding-top: 18px; }
+.access { gap: 9px; }
+.access .label { margin-top: 6px; }
+.access input { width: 100%; font: inherit; font-size: 17px; color: #fff; min-height: 50px; padding: 10px 16px; border: 0; border-radius: 16px; background: rgba(255, 255, 255, .09); box-shadow: var(--edge); }
+.access .go { margin-top: 10px; }
+.go:disabled { opacity: .6; }
+.unsaved { background: rgba(150, 38, 26, .92); }
+@media (min-width: 900px) { .space { max-width: 1120px; margin: 0 auto; padding: 26px 40px 0; } .space .switch { max-width: 320px; } }
