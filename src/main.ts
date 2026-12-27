@@ -166,10 +166,18 @@ function screen(): string {
   const t = prefs.tab;
   return t === 'money' ? S.moneyScreen() : t === 'planner' ? PS.planner(S.top('Planificador')) : t === 'wealth' ? S.wealth() : t === 'vision' ? S.vision() : t === 'settings' ? S.settings(pin.hasPin(), C.on ? C.me : null) : S.home();
 }
+/** Boxes are windows onto one scene that lies still behind the page: each shows its own part. */
+function windows() {
+  const w = Math.max(innerWidth, Math.round(Math.max(innerHeight, 700) * 0.5628)), tile = w * 2 * (1002 / 564);
+  const l = [...app.querySelectorAll<HTMLElement>('.card, .goal, .wish, .pin, .key')].map((e) => [e, e.getBoundingClientRect()] as const), x0 = (innerWidth - w) / 2;
+  for (const [e, r] of l) { const set = (k: string, v: number) => { const t = `${Math.round(v)}px`; if (e.style.getPropertyValue(k) !== t) e.style.setProperty(k, t); }; set('--gw', w); set('--gx', x0 - r.left); set('--gy', -((r.top + scrollY) % tile)); }
+}
+new ResizeObserver(() => windows()).observe(app);
 function render() {
-  if (gate !== 'open') { app.className = 'app'; morph(app, gateView()); return; }
+  if (gate !== 'open') { app.className = 'app'; morph(app, gateView()); return windows(); }
   app.className = 'app wide';
   morph(app, `${now().example ? `<div class="sample">Datos inventados. ${btn('restart', 'Salir', '', 'text')}</div>` : ''}<main${ui.form ? ' inert' : ''}>${screen()}</main>${nav()}<div id="sheet">${sheet()}</div>`);
+  windows();
 }
 function redraw() { const y = window.scrollY; render(); window.scrollTo(0, y); }
 /** Redraws only the sheet, so typing and scrolling are not lost. */
