@@ -39,7 +39,7 @@ function refresh() {
   if (prefs.scope === 'all' && now().entities.length < 2) prefs.scope = M.main(now()).id;
   S.use(keep);
 }
-function adopt(x: Partial<Record<Space, M.State>>) { for (const w of SPACES) if (x[w]) ctx[w] = P.ready(x[w]!); refresh(); }
+function adopt(x: Partial<Record<Space, M.State>>) { for (const w of SPACES) if (x[w]) ctx[w] = P.ready(x[w]!); if (ctx.personal) H.unify(ctx.personal, ctx.shared, ctx.me); refresh(); }
 function keep() {
   if (C.on) return void send();
   if (SPACES.map((w) => store.save(w, ctx[w])).includes(false) && !now().example) toast('Este navegador no pudo guardar. Descarga una copia ahora.');
@@ -104,8 +104,6 @@ function commit(what: string, change: () => void) {
   } catch (e) { Object.assign(ctx, before); refresh(); throw e; }
   keep();
 }
-/** Habits have their own switch, so their changes go where the tracker is looking. */
-const inTracker = (f: () => void) => { const was = ctx.space; ctx.space = HS.side(); try { f(); } finally { ctx.space = was; } };
 
 let timer = 0;
 function toast(message: string) {
@@ -140,9 +138,7 @@ const ICONS: Record<string, string> = {
 const nav = () => `<nav class="nav" aria-label="Principal">${TABS().map(([t, n]) => `<button type="button" class="${prefs.tab === t ? 'on' : ''}" data-tab="${t}"${prefs.tab === t ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">${ICONS[t]}</svg><span>${n}</span></button>`).join('')}</nav><button type="button" class="plus" data-do="quick" aria-label="Agregar movimiento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg></button>`;
 const spaces = () => {
   if (prefs.tab === 'wealth') return '';
-  // the tracker opens on the couple's side, with the same buttons as everywhere else
-  const habits = S.onHabits(), at = habits ? HS.side() : ctx.space;
-  return `<div class="space"><div class="switch n2" role="group" aria-label="Espacio">${([['personal', 'Personal'], ['shared', 'En pareja']] as const).map(([k, n]) => `<button type="button" class="${at === k ? 'on' : ''}" aria-pressed="${at === k}" ${habits ? `data-sub="track:${k}"` : `data-do="space" data-id="${k}"`}>${n}</button>`).join('')}</div></div>`;
+  return `<div class="space"><div class="switch n2" role="group" aria-label="Espacio">${([['personal', 'Personal'], ['shared', 'En pareja']] as const).map(([k, n]) => `<button type="button" class="${ctx.space === k ? 'on' : ''}" aria-pressed="${ctx.space === k}" data-do="space" data-id="${k}">${n}</button>`).join('')}</div></div>`;
 };
 function screen(): string {
   const t = prefs.tab;
@@ -225,7 +221,7 @@ const later = (title: string, button: string, form: Omit<Form, 'title' | 'button
 const ASKED: Record<string, string> = { get_financial_overview: 'Resumen financiero', get_income_by_source: 'Ingresos por fuente', get_expense_breakdown: 'Gastos por categoría', get_budget_performance: 'Presupuesto', get_cash_flow_forecast: 'Proyección de efectivo', get_liquidity_status: 'Liquidez', get_net_worth_history: 'Historial de patrimonio', get_outstanding_obligations: 'Obligaciones', get_accounts_receivable: 'Por cobrar', get_financial_goals: 'Metas de dinero', get_vision_goals: 'Tablero de visión', get_habit_performance: 'Hábitos personales', get_shared_habit_performance: 'Hábitos en pareja', get_weekly_review_data: 'Revisión semanal', get_monthly_review_data: 'Revisión mensual' };
 const actions: Record<string, (id: string) => unknown> = {
   ...A.actions, close, open: () => go('open'),
-  space: (w) => { if (w === ctx.space) return; ctx.space = w as Space; prefs.scope = M.main(now()).id; S.view.find = ''; refresh(); render(); window.scrollTo(0, 0); },
+  space: (w) => { if (w === ctx.space) return; ctx.space = w as Space; prefs.scope = M.main(now()).id; S.view.find = ''; HS.hv.habit = ''; HS.hv.day = M.today(); refresh(); render(); window.scrollTo(0, 0); },
   assistant: async () => {
     const on = await C.connected(), l = on ? await C.visits() : [];
     open(() => ({ title: 'ChatGPT', button: 'Quitar permiso', fields: () => [{ n: 'x', label: on ? 'Tiene permiso para leer tu espacio personal y lo que tienen en pareja. No puede cambiar nada.' : 'No está conectado. La conexión se inicia desde ChatGPT y aquí decides si la permites.', t: 'note' }],
@@ -247,9 +243,9 @@ const actions: Record<string, (id: string) => unknown> = {
   'plan-pick': (key) => { const [l, t] = key.split('|'); commit('Movimiento vinculado al plan', () => P.link(now(), P.plan(now()).lines.find((x) => x.id === l)!, PS.pv.month, t)); redraw(); open(() => PF.line(l)); toast('Vinculado'); },
   'plan-unlink': (id) => { const l = P.plan(now()).proofs.find((x) => x.id === id)!.line; commit('Movimiento desvinculado', () => { const p = P.plan(now()); p.proofs = p.proofs.filter((x) => x.id !== id); }); redraw(); open(() => PF.line(l)); },
   'plan-today': () => { PS.pv.month = M.today().slice(0, 7); redraw(); },
-  'new-habit': () => open(() => ({ ...HS.habitForm(), space: HS.side() })), habit: (id) => open(() => ({ ...HS.habitForm(id), space: HS.side() })),
+  'new-habit': () => open(() => HS.habitForm()), habit: (id) => open(() => HS.habitForm(id)),
   mark: (key) => { const [id, d] = key.split('|'), w = HS.st(), h = w.habits!.find((x) => x.id === id)!, was = structuredClone(w.marks!); try { H.toggle(w, h, d, ctx.me); } catch (e) { w.marks = was; throw e; } keep(); redraw(); },
-  archive: (id) => { inTracker(() => commit('Hábito archivado o reactivado', () => { const h = now().habits!.find((x) => x.id === id)!; if (h.archived) { delete h.archived; h.days[M.today()] = h.days[Object.keys(h.days).sort().pop()!]; } else h.archived = M.today(); })); close(); redraw(); },
+  archive: (id) => { commit('Hábito archivado o reactivado', () => { const h = now().habits!.find((x) => x.id === id)!; if (h.archived) { delete h.archived; h.days[M.today()] = h.days[Object.keys(h.days).sort().pop()!]; } else h.archived = M.today(); }); close(); redraw(); },
   remind: (id) => { const h = HS.st().habits!.find((x) => x.id === id)!, r = ctx.personal.reminders!.find((x) => x.id === id)!; return download(`${h.id}.ics`, H.calendarFile(h, r.time), 'text/calendar'); },
   'new-aim': () => open(() => AS.aimForm()), aim: (id) => open(() => AS.aimView(id)), 'edit-aim': (id) => open(() => AS.aimForm(id)), 'drop-aim': (id) => open(() => sure('¿Eliminar esta meta?', 'Se quita del tablero junto con su historial.', 'Eliminar', () => { now().aims = now().aims!.filter((a) => a.id !== id); })),
   'new-wish': (c) => open(() => WS.form('', { category: c, collection: undefined })), 'new-plan': () => open(() => WS.form('', { year: String(Number(M.today().slice(0, 4)) + 1), status: 'Planificado', priority: Math.max(0, ...now().wishes!.map((w) => w.priority ?? 0)) + 1 })), wish: (id) => open(() => WS.view(id)), 'edit-wish': (id) => open(() => WS.form(id)), 'wish-fund': (id) => open(() => WS.fundForm(id)), 'wish-got': (id) => open(() => WS.gotForm(id)),
@@ -297,17 +293,15 @@ async function press(key: string) {
 /* ---------------------------------------------------------------- events */
 
 document.addEventListener('click', (e) => {
-  const hit = (e.target as Element).closest<HTMLElement>('[data-key],[data-tab],[data-sub],[data-go],[data-month],[data-plan],[data-track],[data-review],[data-day-open],[data-seg],[data-day],[data-pic],[data-nopic],[data-std],[data-save],[data-do]');
+  const hit = (e.target as Element).closest<HTMLElement>('[data-key],[data-tab],[data-sub],[data-go],[data-month],[data-plan],[data-track],[data-review],[data-day-open],[data-seg],[data-day],[data-pic],[data-nopic],[data-do]');
   if (!hit) return;
   const d = hit.dataset;
   if (d.key) return void press(d.key);
-  if (d.std) { V.cycleStandard(d.std); return V.refreshStandard(); }
-  if (d.save) { V.toggleSaved(); return V.refreshStandard(); }
   if (d.tab) return show(d.tab);
-  if (d.go) { const [t, x] = d.go.split(':'); prefs.sub[t] = x; if (d.trackGo) { prefs.sub.track = d.trackGo; HS.hv.day = M.today(); } return show(t); }
+  if (d.go) { const [t, x] = d.go.split(':'); prefs.sub[t] = x; return show(t); }
   if (d.sub) {
     const [t, x] = d.sub.split(':'), at = document.querySelector('.subs')?.scrollLeft ?? 0;
-    prefs.sub[t] = x; S.view.find = ''; if (t === 'track') { HS.hv.habit = ''; HS.hv.day = M.today(); } store.savePrefs(); redraw();
+    prefs.sub[t] = x; S.view.find = ''; store.savePrefs(); redraw();
     const bar = document.querySelector('.subs');
     if (bar) { bar.scrollLeft = at; bar.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     return;
@@ -383,6 +377,9 @@ window.addEventListener('storage', (e) => {
   if (C.on || !w || !ctx.personal) return;
   try { const next = store.load(w); if (next) { adopt({ [w]: next }); if (gate === 'open' && !ui.form) redraw(); } } catch { /* keep this one */ }
 });
+// an app has no text to copy; fields keep their own handles
+document.addEventListener('selectstart', (e) => { if (!(e.target as Element).closest?.('input, textarea')) e.preventDefault(); });
+document.addEventListener('contextmenu', (e) => { if (!(e.target as Element).closest?.('input, textarea, a')) e.preventDefault(); });
 // Safari ignores the page's own setting for a pinch
 for (const k of ['gesturestart', 'gesturechange']) document.addEventListener(k, (e) => e.preventDefault(), { passive: false });
 window.addEventListener('online', () => void flush());

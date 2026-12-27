@@ -31,7 +31,6 @@ export function load(board, goals, money, days, challenge, save) {
   onDay = save;
 }
 /** The original four position cards. */
-export const positionCards = () => '<div class="grid-2">' + POSITION.map(stat).join('') + '</div>';
 
 function positionProgress(m) {
   if (m.value === null || m.value === undefined) return 0;
@@ -83,157 +82,9 @@ function dayKey(d) {
   return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
 }
 
-function weekKeys() {
-  var now = nowDate();
-  var since = (now.getDay() + 6) % 7;   // days since Monday
-  var out = [];
-  for (var i = 0; i <= since; i++) {
-    var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - since + i);
-    out.push(dayKey(d));
-  }
-  return out;
-}
-
-function readStandard() {
-  return record.days;
-}
-
-/* A day is { items: {id: 0|1|2}, saved: bool }. `saved` is the DONE button:
-   the entry is filed and the circles stop responding. A day that does not
-   exist yet is created blank; earlier days are never touched. */
-function standardDay(key) {
-  var days = record.days;
-  var e = days[key];
-  if (!e) {
-    e = days[key] = { items: {}, saved: false };
-  } else if (!e.items) {
-    // entries written before DONE existed were a bare item map
-    var items = {};
-    for (var k in e) { if (typeof e[k] === 'number') items[k] = e[k]; }
-    e = days[key] = { items: items, saved: false };
-  }
-  return e;
-}
-
-function cycleStandard(id) {
-  var item = null;
-  for (var i = 0; i < STANDARD.length; i++) {
-    if (STANDARD[i].id === id) item = STANDARD[i];
-  }
-  if (!item) return;
-  var day = standardDay(dayKey());
-  if (day.saved) return;                // filed days do not move
-  var states = item.na ? 3 : 2;         // n/a only where it is meaningful
-  day.items[id] = ((day.items[id] || 0) + 1) % states;
-  onDay(dayKey(), day);
-}
-
-function toggleSaved() {
-  var day = standardDay(dayKey());
-  day.saved = !day.saved;
-  onDay(dayKey(), day);
-}
-
-// Counts only what was actually required. All five marked N/A is not a day.
-function dayTally(day) {
-  var items = (day && day.items) || {};
-  var eligible = 0, done = 0;
-  for (var i = 0; i < STANDARD.length; i++) {
-    var v = items[STANDARD[i].id] || 0;
-    if (v === 2) continue;
-    eligible++;
-    if (v === 1) done++;
-  }
-  return { eligible: eligible, done: done, full: eligible > 0 && done === eligible };
-}
-
-/* A fixed calendar window, not a rolling count: 9 Oct to 31 Dec 2026, 84
-   days. It never restarts. A missed day costs the streak and nothing else —
-   the dates keep advancing to the 31st either way. Start and end live in
-   the saved state, written on first run, so the window stays put even if
-   the defaults ever move. */
-function challengeWindow() {
-  return record.challenge;
-}
-
 function parseKey(k) {
   var a = k.split('-');
   return new Date(+a[0], +a[1] - 1, +a[2]);
-}
-
-function isSunday(d) { return d.getDay() === 0; }
-
-/* Every date in the window as one continuous sequence — the challenge is
-   one run, not three months. Each entry already carries the state its
-   circle draws, plus a flag on the first of November and December so the
-   map keeps a quiet sense of where the months turn.
-
-   Sundays are recovery by the calendar, never by a checkbox: they are not
-   completed, not missed, and they are out of the denominator. Rest that was
-   planned is not a gap in the record. */
-function missionMap() {
-  var all = readStandard();
-  var w = challengeWindow();
-  var cur = parseKey(w.start);
-  var end = parseKey(w.end);
-  var todayK = dayKey();
-  var days = [], completed = 0, missed = 0, recovery = 0;
-
-  while (cur <= end) {
-    var k = dayKey(cur);
-    var e = all[k];
-    var state;
-    if (isSunday(cur)) { state = 'recovery'; recovery++; }
-    else if (k > todayK) state = 'future';
-    else if (e && e.saved && dayTally(e).full) { state = 'done'; completed++; }
-    else if (k === todayK) state = 'open';
-    else { state = 'miss'; missed++; }
-
-    days.push({
-      key: k,
-      state: state,
-      today: k === todayK,
-      // day 1 opens the run, so only later months count as a transition
-      monthStart: days.length > 0 && cur.getDate() === 1,
-      month: cur.getMonth()
-    });
-    cur = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + 1);
-  }
-  return {
-    days: days,
-    total: days.length,          // 84 calendar days, the map stays whole
-    eligible: days.length - recovery,  // what can actually be executed
-    recovery: recovery,
-    completed: completed,
-    missed: missed
-  };
-}
-
-/* `streak` is consecutive executed days ending today, or ending yesterday
-   while today is still open, so an unfinished morning never reads as a
-   failure. Recovery Sundays are stepped over: they neither add to the
-   streak nor break it. The walk stops at the start of the window. */
-function challenge() {
-  var all = readStandard();
-  var m = missionMap();
-  var startD = parseKey(challengeWindow().start);
-  function prev(d) {
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
-  }
-  var d = nowDate();
-  var todayE = all[dayKey(d)];
-  if (isSunday(d) || !(todayE && todayE.saved)) d = prev(d);
-  var streak = 0;
-  while (d >= startD) {
-    if (isSunday(d)) { d = prev(d); continue; }   // rest day, keep walking
-    var e = all[dayKey(d)];
-    if (e && e.saved && dayTally(e).full) { streak++; d = prev(d); }
-    else break;
-  }
-  return {
-    completed: m.completed, missed: m.missed, recovery: m.recovery,
-    eligible: m.eligible, streak: streak, total: m.total
-  };
 }
 
 /* ======================================================================
@@ -249,19 +100,6 @@ function section(title, aside) {
 function bar(value, accent) {
   return '<div class="bar' + (accent ? ' accent' : '') + '"><i style="width:' +
     (clamp01(value) * 100) + '%"></i></div>';
-}
-
-function stat(m) {
-  var pr = positionProgress(m);
-  var pctLabel = pct(pr) + (m.verb ? ' ' + own(m.verb) : '');
-  var targetLabel = 'Meta ' + money(m.target, true) + own(m.targetSuffix || '');
-  return '<div class="card stat"><span class="label">' + esc(m.label) + '</span>' +
-    '<div><div class="num">' + money(m.value) + '</div>' +
-    '<div style="margin-top:14px">' + bar(pr, true) + '</div>' +
-    '<div class="stat-foot">' +
-    '<span class="kicker">' + pctLabel + '</span>' +
-    '<span class="kicker">' + targetLabel + '</span>' +
-    '</div></div></div>';
 }
 
 function kv(k, v) {
@@ -420,103 +258,6 @@ function visionProgress(g) {
   return clamp01(g.current / g.target);
 }
 
-function todayLabel() {
-  return nowDate().toLocaleDateString('es-DO',
-    { weekday: 'long', day: 'numeric', month: 'long' });
-}
-
-function standardCard() {
-  var key = dayKey();
-  var day = standardDay(key);
-
-  var rows = STANDARD.map(function (it) {
-    var v = day.items[it.id] || 0;
-    var cls = (v === 1 ? 'on' : v === 2 ? 'off' : '') + (day.saved ? ' locked' : '');
-    var dot = v === 1 ? 'done' : v === 2 ? 'na' : '';
-    return '<button class="std-row ' + cls + '" data-std="' + it.id + '"' +
-      (day.saved ? ' disabled' : '') + '>' +
-      '<span class="std-dot ' + dot + '"><i></i></span>' +
-      '<span><span class="std-name">' + esc(it.name) + '</span>' +
-      '<span class="std-desc" style="display:block">' + esc(it.desc) + '</span></span>' +
-      '</button>';
-  }).join('');
-
-  var t = dayTally(day);
-
-  var wDone = 0, wEligible = 0;
-  weekKeys().forEach(function (k) {
-    var wt = dayTally(readStandard()[k]);
-    wEligible += wt.eligible;
-    wDone += wt.done;
-  });
-
-  // Saving an unfinished day is allowed — it just files as incomplete and
-  // breaks the streak, rather than being silently lost.
-  var btn = !day.saved
-    ? '<button class="std-done" data-save="1">Listo</button>'
-    : t.full
-      ? '<button class="std-done saved" data-save="1">Día completado</button>'
-      : '<button class="std-done partial" data-save="1">Día guardado \u00b7 Incompleto</button>';
-
-  return '<div class="card card-lg" id="std">' + rows +
-    '<div class="std-foot">' +
-    '<div class="row-between" style="align-items:baseline">' +
-    '<span class="label">Hoy</span>' +
-    '<span class="num-sm">' + t.done +
-    '<span class="faint"> / ' + t.eligible + '</span></span></div>' +
-    '<div class="row-between" style="margin-top:9px;align-items:baseline">' +
-    '<span class="kicker">Esta semana</span>' +
-    '<span class="kicker">' + wDone + ' / ' + wEligible + '</span></div>' +
-    btn +
-    '</div></div>';
-}
-
-function missionMapCard() {
-  var m = missionMap();
-  var c = challenge();
-
-  var dots = m.days.map(function (d) {
-    var cls = d.state === 'done' ? 'done'
-      : d.state === 'recovery' ? 'rec'
-        : d.state === 'miss' ? 'miss' : '';
-    if (d.monthStart) cls += ' mstart';
-    if (d.today) cls += ' today';
-    return '<i class="mm-dot ' + cls + '"></i>';
-  }).join('');
-
-  function cell(label, value) {
-    return '<div><span class="kicker">' + esc(label) + '</span>' +
-      '<span class="v">' + value + '</span></div>';
-  }
-
-  return '<div class="card card-lg" id="missionmap">' +
-    '<div class="row-between" style="margin-bottom:20px;align-items:baseline">' +
-    '<span class="kicker">' + m.total + ' días</span>' +
-    '<span class="kicker">Termina el año con evidencia.</span></div>' +
-    '<div class="mm-grid">' + dots + '</div>' +
-    '<div class="mm-legend">' +
-    '<span><i class="k-exec"></i>Cumplido</span>' +
-    '<span><i class="k-rec"></i>Descanso</span>' +
-    '<span><i class="k-off"></i>Sin cumplir o futuro</span>' +
-    '</div>' +
-    '<div class="mm-sum">' +
-    cell('Cumplidos', c.completed +
-      '<span class="faint" style="font-size:12px"> / ' + m.eligible + '</span>') +
-    cell('Sin cumplir', String(c.missed)) +
-    cell('Racha', c.streak +
-      '<span class="faint" style="font-size:12px"> ' +
-      (c.streak === 1 ? 'día' : 'días') + '</span>') +
-    '</div></div>';
-}
-
-// Repaint just these two cards so the page keeps its scroll position.
-function refreshStandard() {
-  var a = document.getElementById('std');
-  var b = document.getElementById('missionmap');
-  if (a) a.outerHTML = standardCard();
-  if (b) b.outerHTML = missionMapCard();
-}
-
 function screenLife() {
   var cards = VISION.map(function (g) {
     var st = visionStatus(g);
@@ -670,7 +411,6 @@ function screenBusiness() {
 }
 
 /** The period the mission map is drawing. */
-export const windowOf = () => (record.challenge || { start: "", end: "" });
 
 /* The original board was written in English; these are its own texts. */
 const OWN = {
@@ -683,5 +423,4 @@ const OWN = {
 };
 export const own = (x) => (Object.hasOwn(OWN, x) ? OWN[x] : x);
 
-export { BRAND, brandMark, challenge, cycleStandard, dayTally, esc, missionMapCard, pct, photo, refreshStandard,
-  screenBusiness, screenLife, section, standardCard, standardDay, todayLabel, toggleSaved, wealthParts };
+export { brandMark, screenBusiness, screenLife, wealthParts };

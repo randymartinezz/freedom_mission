@@ -6,7 +6,7 @@ export type Slot = 'randy' | 'sol';
 export const SLOTS: Slot[] = ['randy', 'sol'];
 export const WHO: Record<Slot, string> = { randy: 'Randy', sol: 'Sol' };
 /** Days of the week, 0 is Sunday. Each version applies from its date on. */
-export type Habit = { id: string; name: string; category: string; criteria?: string; days: Record<string, number[]>; start: string; /** The first day it no longer counts. */ archived?: string };
+export type Habit = { id: string; name: string; category: string; criteria?: string; days: Record<string, number[]>; start: string; /** The first day it no longer counts. */ archived?: string; /** Single days that did not apply. */ off?: string[] };
 export type Mark = { id: string; at: string };
 export type Status = 'both' | 'randy' | 'sol' | 'none' | 'pending' | 'rest';
 
@@ -19,7 +19,7 @@ export const starters = (start: string): Habit[] => ([
 
 const weekday = (d: string) => new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8)).getDay();
 export function due(h: Habit, d: string): boolean {
-  if (d < h.start || (h.archived && d >= h.archived)) return false;
+  if (d < h.start || (h.archived && d >= h.archived) || h.off?.includes(d)) return false;
   const k = Object.keys(h.days).filter((x) => x <= d).sort().pop();
   return Boolean(k && h.days[k].includes(weekday(d)));
 }
@@ -100,4 +100,36 @@ export function calendarFile(h: Habit, time: string): string {
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Freedom Mission//ES', 'BEGIN:VEVENT', `UID:${h.id}@freedom-mission`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`,
     `DTSTART;TZID=${M.zone()}:${d.replace(/-/g, '')}T${time.replace(':', '')}00`, 'DURATION:PT15M', `RRULE:FREQ=WEEKLY;BYDAY=${days.map((x) => names[x]).join(',')}`, `SUMMARY:${safe(h.name)}`,
     'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${safe(h.name)}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+}
+
+/** A day of the Mission Map. */
+export type Dot = 'done' | 'part' | 'miss' | 'pending' | 'future' | 'rest' | 'before';
+export function dot(s: M.State, list: Habit[], people: Slot[], d: string): Dot {
+  if (!list.some((h) => h.start <= d)) return 'before';
+  const on = list.filter((h) => due(h, d)), t = M.today();
+  if (!on.length) return 'rest';
+  if (d > t) return 'future';
+  const n = on.reduce((k, h) => k + people.filter((w) => did(s, h.id, d, w)).length, 0);
+  return n === on.length * people.length ? 'done' : n ? 'part' : d === t ? 'pending' : 'miss';
+}
+/** The first daily list becomes habits: same names, same history. What the couple
+    already tracks is closed today instead of being asked twice. Safe to repeat. */
+export function unify(s: M.State, us: M.State | null, me: Slot): boolean {
+  const old = s.board.standard as { id: string; name: string; desc?: string }[], seen = (s.board as any).unified as number | undefined, count = Object.keys(s.days).length;
+  if (!old?.length || seen === count) return false;
+  const t = M.today(), dates = Object.keys(s.days).sort(), start = [dates[0], s.challenges.map((c) => c.start).sort()[0], t].filter(Boolean).sort()[0], both = new Set((us?.habits ?? []).filter((h) => !h.archived).map((h) => h.name.toLowerCase())), have = new Set(s.marks!.map((m) => m.id));
+  for (const x of old) {
+    const id = 'std-' + x.id, name = M.es(x.name);
+    let h = s.habits!.find((y) => y.id === id);
+    if (!h) { h = { id, name, category: 'Estándar diario', criteria: x.desc ? M.es(x.desc) : undefined, days: { [start]: [1, 2, 3, 4, 5, 6] }, start, ...(both.has(name.toLowerCase()) ? { archived: t } : {}) }; s.habits!.push(h); }
+    if (start < h.start) { h.days[start] = h.days[h.start]; h.start = start; }
+    for (const d of dates) {
+      if (d > t) continue;
+      const e = s.days[d] ?? {}, v = (e.items ?? e)[x.id], k = markId(id, d, me);
+      if (v === 1 && !have.has(k)) { s.marks!.push({ id: k, at: '' }); have.add(k); }
+      if (v === 2 && !h.off?.includes(d)) (h.off ??= []).push(d);
+    }
+  }
+  (s.board as any).unified = count;
+  return true;
 }

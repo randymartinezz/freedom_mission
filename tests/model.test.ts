@@ -107,3 +107,7 @@ test('backup survives a round trip and refuses a broken file', () => {
   copy.txs[0].lines[0].usd++; assert.throws(() => M.check(copy));
   s.txs[0].memo = '=1+1'; assert.match(M.csv(s), /"'=1\+1"/);
 });
+test('la meta de patrimonio empieza en 100,000 y nunca falta menos de cero', () => {
+  const s = M.blank('personal'); assert.deepEqual(M.milestone(s, 2500000), { target: 10000000, part: 0.25, left: 7500000 }); assert.deepEqual(M.milestone(s, -100), { target: 10000000, part: 0, left: 10000100 }); assert.deepEqual(M.milestone(s, 12000000), { target: 10000000, part: 1, left: 0 });
+  s.board.roadmap = [100000, 250000]; assert.equal(M.milestone(s, 12000000).target, 25000000);
+});

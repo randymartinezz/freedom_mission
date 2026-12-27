@@ -3,6 +3,7 @@
 import * as C from './cloud.ts';
 import * as M from './model.ts';
 import * as P from './planner.ts';
+import * as H from './habits.ts';
 import { btn, cash, esc } from './ui.ts';
 import * as store from './store.ts';
 
@@ -60,7 +61,8 @@ async function ready() {
   }
   // days marked in the first version of the app, on this phone, join the ones already saved
   const mine = C.stateOf('personal')!, old = C.me!.slot === 'randy' ? store.oldDays() : {};
-  if (Object.keys(old).some((d) => !mine.days[d])) await C.save('personal', { ...structuredClone(mine), days: { ...old, ...mine.days } });
+  const next = P.ready({ ...structuredClone(mine), days: { ...old, ...mine.days } }), moved = H.unify(next, C.stateOf('shared'), C.me!.slot);
+  if (moved || Object.keys(old).some((d) => !mine.days[d])) await C.save('personal', next);
   if (C.asked && !answered) {
     const r = await C.request(C.asked);
     if ('go' in r) return void location.assign(r.go);

@@ -27,15 +27,12 @@ function card(w: W.Wish, big = false): string {
 }
 export function nextUp(): string {
   const l = W.next(s());
-  return head('Por orden de prioridad', btn('new-plan', 'Agregar')) + (l.length ? `<div class="wishes lead">${l.map((w) => card(w, true)).join('')}</div>` : '<p class="empty">Agrega lo que quieres comprar y su año. El avance sale de lo que apartes de verdad.</p>');
+  return head('Próximas adquisiciones', btn('new-plan', 'Agregar')) + (l.length ? `<div class="wishes lead">${l.map((w) => card(w, true)).join('')}</div>` : '<p class="empty">Agrega lo que quieres comprar y su año. El avance sale de lo que apartes de verdad.</p>');
 }
 export function dream(): string {
   const got = s().wishes!.filter(W.owned);
-  return `<p class="hint">Nada de esto suma a tu patrimonio hasta que lo adquieras.</p>${W.CATEGORIES.map((c) => { const l = W.collection(s(), c); return head(c, btn('new-wish', 'Agregar', c)) + (l.length ? `<div class="wishes">${l.map((w) => card(w)).join('')}</div>` : '<p class="empty">Vacío por ahora.</p>'); }).join('')}${got.length ? head('Adquiridos') + `<div class="wishes">${got.map((w) => card(w)).join('')}</div>` : ''}`;
+  return `${W.CATEGORIES.map((c) => { const l = W.collection(s(), c); return head(c, btn('new-wish', 'Agregar', c)) + (l.length ? `<div class="wishes">${l.map((w) => card(w)).join('')}</div>` : '<p class="empty">Vacío por ahora.</p>'); }).join('')}${got.length ? head('Adquiridos') + `<div class="wishes">${got.map((w) => card(w)).join('')}</div>` : ''}`;
 }
-/** The one on the home screen. */
-export const teaser = () => { const w = W.next(s())[0]; return w ? head('Próxima adquisición') + `<div class="wishes">${card(w, true)}</div>` : ''; };
-
 export function view(id: string): Form {
   const w = find(id), f = W.fund(s(), w), g = w.goal ? s().goals.find((x) => x.id === w.goal) : undefined, line = (a: string, b: string) => `<div class="li"><div class="hit"><span class="l"><span class="t">${a}</span></span><span class="v">${esc(b)}</span></div></div>`;
   return { title: w.name, values: {}, fields: () => [], extra: () => `<div class="more wishv">${w.image ? `<img src="${esc(w.image)}" alt="${esc(w.name)}">` : ''}<div>${btn('wish-pic', w.image ? 'Cambiar imagen' : 'Añadir imagen', id)}${w.image ? btn('wish-nopic', 'Quitar imagen', id) : ''}</div>
@@ -50,7 +47,7 @@ export function form(id = '', start: Partial<W.Wish> = {}): Form {
     values: { name: x.name ?? '', category: x.category ?? 'Automóviles', model: x.model ?? '', specs: x.specs ?? '', price: plain(x.price), year: x.year ?? '', date: x.date ?? '', priority: x.priority ? String(x.priority) : '', status: x.status ?? (start.priority ? 'Planificado' : 'Aspiracional'), collection: x.collection ? '1' : '', notes: x.notes ?? '', image: x.image ?? '' },
     fields: (): Field[] => [{ n: 'name', label: 'Nombre' }, { n: 'category', label: 'Categoría', t: 'select', o: pick(W.CATEGORIES) }, { n: 'model', label: 'Marca y modelo', opt: true }, { n: 'specs', label: 'Especificaciones', opt: true }, { n: 'image', label: 'Imagen', t: 'file' },
       { n: 'price', label: 'Precio objetivo (USD)', t: 'money', opt: true, hint: 'Déjalo vacío hasta que lo sepas.' }, { n: 'year', label: 'Año objetivo', t: 'number', opt: true }, { n: 'date', label: 'Fecha exacta', t: 'date', opt: true }, { n: 'priority', label: 'Prioridad', t: 'number', opt: true, hint: '1 va primero.' },
-      ...(w && W.owned(w) ? [] : [{ n: 'status', label: 'Estado', t: 'select', o: pick(W.STATUS.slice(0, 3)) } as Field]), { n: 'collection', label: 'Mostrar también en Patrimonio objetivo', t: 'check' }, { n: 'notes', label: 'Notas privadas', t: 'area', opt: true }],
+      ...(w && W.owned(w) ? [] : [{ n: 'status', label: 'Estado', t: 'select', o: pick(W.STATUS.slice(0, 3)) } as Field]), { n: 'collection', label: 'Mostrar también en la colección', t: 'check' }, { n: 'notes', label: 'Notas privadas', t: 'area', opt: true }],
     submit: (v) => {
       const p = v.priority ? Number(v.priority) : undefined;
       if (p !== undefined && !(Number.isInteger(p) && p > 0 && p < 100)) throw new Error('La prioridad es un número entero desde 1');

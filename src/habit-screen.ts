@@ -1,13 +1,12 @@
 /* The Daily Tracker: En pareja first, Personal apart. */
 import * as M from './model.ts';
 import * as H from './habits.ts';
-import * as V from './vision.js';
-import { btn, day, esc, head, longDay, monthName, type Form } from './ui.ts';
+import { btn, day, esc, head, longDay, monthName, tabs, type Form } from './ui.ts';
 import { ctx } from './ctx.ts';
 import { prefs } from './store.ts';
 
 export const hv = { day: M.today(), month: M.today().slice(0, 7), habit: '' };
-export const side = () => (prefs.sub.track === 'personal' ? 'personal' : 'shared');
+export const side = () => ctx.space;
 export const st = () => ctx[side()];
 const who = (): H.Slot[] => (side() === 'shared' ? H.SLOTS : [ctx.me]);
 const SAY: Record<H.Status, [string, string]> = { both: ['✓✓', 'Los dos'], randy: ['R', 'Solo Randy'], sol: ['S', 'Solo Sol'], none: ['✕', 'Ninguno'], pending: ['…', 'Pendiente'], rest: ['–', 'Descanso'] };
@@ -48,21 +47,35 @@ function monthView(list: H.Habit[]): string {
   return `${daybar('month', monthName(m), m < M.today().slice(0, 7))}<div class="row-end"><label class="sr" for="hpick">Hábito</label><select id="hpick" data-habit-pick><option value="">Todos los hábitos</option>${list.map((h) => `<option value="${h.id}"${h.id === hv.habit ? ' selected' : ''}>${esc(h.name)}</option>`).join('')}</select></div>
     <div class="card cal">${L.map((x) => `<b>${x}</b>`).join('')}${'<span></span>'.repeat(pad)}${Array.from({ length: n }, (_, i) => { const d = `${m}-${String(i + 1).padStart(2, '0')}`, [c, a, b] = mark(use, d); return `<button type="button" class="${d === M.today() ? 'now' : ''}" data-day-open="${d}" aria-label="${day(d)}: ${b}"${d > M.today() ? ' disabled' : ''}><small>${i + 1}</small><i class="hc ${c}">${d > M.today() && c === 'pending' ? '' : a}</i></button>`; }).join('')}</div>${legend()}`;
 }
-function stats(list: H.Habit[]): string {
-  const t = M.today(), w0 = H.monday(t), m0 = t.slice(0, 7) + '-01', s = st(), run = (r: H.Run) => `${r.now} <span class="faint">/ ${r.best}</span>`, ps = who();
-  if (!list.length) return '';
-  return `${head('Constancia')}<div class="card card-lg gridtable${ps.length > 1 ? '' : ' solo'}"><table><thead><tr><th></th>${ps.map((w) => `<th>${ps.length > 1 ? H.WHO[w] : 'Yo'}</th>`).join('')}</tr></thead><tbody>
-      ${[['Hoy', t], ['Esta semana', w0], ['Este mes', m0]].map(([n, from]) => `<tr><th>${n}</th>${ps.map((w) => `<td>${H.pct(from === t ? H.today(s, list, w) : H.rate(s, list, w, from, t))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-    ${head('Rachas', '<span class="kicker">actual / mejor</span>')}<div class="card card-lg gridtable${ps.length > 1 ? ' four' : ' solo'}"><table><thead><tr><th>Hábito</th>${ps.map((w) => `<th>${ps.length > 1 ? H.WHO[w] : 'Yo'}</th>`).join('')}${ps.length > 1 ? '<th>Juntos</th>' : ''}</tr></thead><tbody>${list.map((h) => `<tr><th>${esc(h.name)}</th>${ps.map((w) => `<td>${run(H.mine(s, [h], w))}</td>`).join('')}${ps.length > 1 ? `<td>${run(H.couple(s, [h]))}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+/** The running period, or the quarter when none covers today. */
+function span(): { start: string; end: string } {
+  const t = M.today(), c = ctx.personal.challenges.find((x) => x.start <= t && x.end >= t && (+new Date(x.end) - +new Date(x.start)) / 864e5 < 200);
+  if (c) return c;
+  const q = Math.floor((+t.slice(5, 7) - 1) / 3) * 3 + 1, m = (n: number) => `${t.slice(0, 4)}-${String(n).padStart(2, '0')}`;
+  return { start: m(q) + '-01', end: M.monthEnd(m(q + 2)) };
 }
-/** Top to bottom: today, the calendar, then the detail. */
+const DOT: Record<H.Dot, string> = { done: 'Cumplido', part: 'Parcial', miss: 'Sin cumplir', pending: 'Pendiente', future: 'Futuro', rest: 'Descanso', before: 'Antes de empezar' };
+function mapView(list: H.Habit[]): string {
+  const { start, end } = span(), t = M.today(), all: { d: string; k: H.Dot }[] = [];
+  for (let d = start; d <= end; d = M.addDays(d, 1)) all.push({ d, k: H.dot(st(), list, who(), d) });
+  const n = (...k: H.Dot[]) => all.filter((x) => k.includes(x.k)).length, cell = (label: string, v: string | number) => `<div><span class="kicker">${label}</span><span class="v">${v}</span></div>`;
+  return `<div class="card card-lg" id="missionmap"><div class="row-between"><span class="kicker">${all.length} días</span>${btn('new-period', `${day(start)} al ${day(end)}`, '', 'text')}</div>
+    <div class="mm-grid">${all.map(({ d, k }, i) => `<button type="button" class="mm-dot ${k}${i && d.slice(8) === '01' ? ' mstart' : ''}${d === t ? ' today' : ''}" aria-label="${day(d)}: ${DOT[k]}"${d > t || k === 'before' ? ' disabled' : ` data-day-open="${d}"`}></button>`).join('')}</div>
+    <div class="mm-legend">${(['done', 'part', 'miss', 'pending', 'rest', 'future'] as H.Dot[]).map((k) => `<span><i class="mm-dot ${k}"></i>${DOT[k]}</span>`).join('')}</div>
+    <div class="mm-sum">${cell('Cumplidos', `${n('done')}<span class="faint"> / ${n('done', 'part', 'miss', 'pending', 'future')}</span>`)}${cell('Parciales', n('part'))}${cell('Sin cumplir', n('miss'))}</div></div>`;
+}
+function stats(list: H.Habit[], all: H.Habit[]): string {
+  const t = M.today(), w0 = H.monday(t), m0 = t.slice(0, 7) + '-01', s = st(), two = side() === 'shared', ps = who(), run = (r: H.Run) => `${r.now}<span class="faint"> / ${r.best}</span>`, row = (n: string, f: (w: H.Slot) => string, j = '') => `<tr><th>${n}</th>${ps.map((w) => `<td>${f(w)}</td>`).join('')}${two ? `<td>${j}</td>` : ''}</tr>`;
+  return `${head('Constancia')}<div class="card card-lg gridtable${two ? ' four' : ' solo'}"><table><thead><tr><th></th>${ps.map((w) => `<th>${two ? H.WHO[w] : 'Yo'}</th>`).join('')}${two ? '<th>Juntos</th>' : ''}</tr></thead><tbody>
+    ${row('Hoy', (w) => H.pct(H.today(s, list, w)))}${row('Semana', (w) => H.pct(H.rate(s, all, w, w0, t)))}${row('Mes', (w) => H.pct(H.rate(s, all, w, m0, t)))}
+    ${row('<b>Racha</b> <span class="faint">/ mejor</span>', (w) => run(H.mine(s, all, w)), run(H.couple(s, all)))}${list.map((h) => row(esc(h.name), (w) => run(H.mine(s, [h], w)), two ? run(H.couple(s, [h])) : '')).join('')}</tbody></table></div>`;
+}
+/** Today first, then the map, then how consistent it has been. */
 export function tracker(): string {
-  const all = st().habits!, list = H.active(st()), shared = side() === 'shared', off = all.filter((h) => h.archived), run = shared ? H.couple(st(), all) : H.mine(st(), all, ctx.me), standard = !shared && ctx.personal.board.standard.length > 0;
-  const mine = all.length ? `${dayView(all)}<div class="row-end">${btn('new-habit', 'Nuevo hábito')}</div>
-    ${head('Calendario')}<div class="streakline"><span>Racha${shared ? ' de los dos' : ''}: <b>${run.now} ${run.now === 1 ? 'día' : 'días'}</b></span><span>Mejor: <b>${run.best}</b></span></div>${monthView(all)}
-    ${head('Semana')}${weekView(all)}${stats(list)}` : `${standard ? head('Otros hábitos') : ''}<p class="empty">${shared ? 'Agreguen el primero.' : 'Agrega los hábitos que solo tú verás.'}</p><div class="row-end">${btn('new-habit', 'Nuevo hábito')}</div>`;
-  return `<div class="stackv">${standard ? `<div class="daybar"><b>${esc(V.todayLabel()[0].toUpperCase() + V.todayLabel().slice(1))}</b></div>${V.standardCard()}${head('Mapa de la misión', `<span class="kicker">${day(V.windowOf().start)} al ${day(V.windowOf().end)}</span>`)}${V.missionMapCard()}<p class="hint">${btn('new-period', 'Definir un nuevo período', '', 'text')}</p>` : ''}${mine}
-    ${off.length ? head('Archivados') + `<div class="card list">${off.map((h) => `<div class="li"><button type="button" class="hit" data-do="habit" data-id="${h.id}"><span class="l"><span class="t">${esc(h.name)}</span><span class="s">Desde el ${day(h.archived!)}. Su historial se conserva.</span></span></button></div>`).join('')}</div>` : ''}</div>`;
+  const all = st().habits!, list = H.active(st()), off = all.filter((h) => h.archived), v = prefs.sub.cal ?? 'map';
+  return `<div class="stackv">${all.length ? `${dayView(all)}<div class="row-end">${btn('new-habit', 'Nuevo hábito')}</div>
+    <div class="maphead"><h2>Mapa de la misión</h2>${tabs('cal', v, [['map', 'Mapa'], ['month', 'Mes'], ['week', 'Semana']])}</div>${v === 'month' ? monthView(all) : v === 'week' ? weekView(all) : mapView(all)}${stats(list, all)}` : `<p class="empty">${side() === 'shared' ? 'Agreguen el primer hábito.' : 'Agrega los hábitos que solo tú verás.'}</p><div class="row-end">${btn('new-habit', 'Nuevo hábito')}</div>`}
+    ${off.length ? head('Archivados') + `<div class="card list">${off.map((h) => `<div class="li"><button type="button" class="hit" data-do="habit" data-id="${h.id}"><span class="l"><span class="t">${esc(h.name)}</span><span class="s">Hasta el ${day(M.addDays(h.archived!, -1))}. Su historial se conserva.</span></span></button></div>`).join('')}</div>` : ''}</div>`;
 }
 
 export function habitForm(id = ''): Form {

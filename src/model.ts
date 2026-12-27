@@ -365,6 +365,13 @@ export function forecast(s: State, e: string, days: number): number {
 
 /* ---------------------------------------------------------------- goals */
 
+/** The next step of real net worth. The first one is US$100,000. */
+export function milestone(s: State, netWorth: number): { target: number; part: number; left: number } {
+  const steps = (s.board.roadmap?.length ? [...s.board.roadmap] : [100000]).map((n: number) => n * 100).sort((a: number, b: number) => a - b), target = steps.find((n: number) => n > netWorth) ?? steps[steps.length - 1];
+  return { target, part: Math.max(0, Math.min(1, netWorth / target)), left: Math.max(0, target - netWorth) };
+}
+
+
 export const saved = (s: State, goal: string) =>
   s.reserves.filter((r) => r.goal === goal && r.amount).reduce((n, r) => n + toUsd(s, r.amount, account(s, r.account).cur), 0);
 
@@ -409,6 +416,7 @@ export function gaveHome(s: State, p: { date: string; account: string; amount: n
 /** Names the app itself created before it spoke Spanish. */
 const ES: Record<string, string> = {
   [LINK]: 'Transferencias entre entidades', [OPENING]: 'Saldo inicial', 'Exchange difference': 'Diferencia cambiaria', 'Value changes': 'Cambios de valor', 'Interest & fees': 'Intereses y cargos', Salary: 'Salario', Commissions: 'Comisiones', 'Other income': 'Otros ingresos',
+  Train: 'Entrenar', Read: 'Leer', Mindset: 'Mentalidad', 'Future wealth': 'Riqueza futura', 'Current income': 'Ingreso actual', 'Physical capacity': 'Capacidad física', Knowledge: 'Conocimiento', 'Mental clarity': 'Claridad mental',
   Housing: 'Vivienda', Food: 'Comida', Transport: 'Transporte', Health: 'Salud', 'Family support': 'Apoyo familiar', Subscriptions: 'Suscripciones', Taxes: 'Impuestos', Other: 'Otros', Groceries: 'Supermercado', Utilities: 'Servicios del hogar', Children: 'Hijos', Leisure: 'Ocio',
   Sales: 'Ventas', Services: 'Servicios', Marketing: 'Marketing', Contractors: 'Colaboradores', Operations: 'Operaciones', 'Contribution · Sol': 'Aporte de Sol', Transfer: 'Transferencia', 'Cash savings': 'Ahorros en efectivo', 'Credit card': 'Tarjeta de crédito', Family: 'Familia',
   income: 'ingreso', expense: 'gasto', transfer: 'transferencia', contribution: 'aporte de capital', distribution: 'retiro del negocio', support: 'aporte al hogar', 'debt payment': 'pago de deuda', opening: 'saldo inicial', revaluation: 'cambio de valor', investment: 'inversión',

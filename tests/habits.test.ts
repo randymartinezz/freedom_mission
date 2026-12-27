@@ -46,3 +46,17 @@ test('solo se marca lo propio, hoy o ayer, y nunca en descanso', () => {
 test('el recordatorio repite en los días del hábito y en su zona horaria', () => {
   const f = H.calendarFile(habit([1, 3]), '06:30'); assert.match(f, /TZID=America\/Santo_Domingo:\d{8}T063000/); assert.match(f, /BYDAY=MO,WE/);
 });
+test('el estándar anterior pasa a hábitos con su historial, una sola vez y sin repetir lo de la pareja', () => {
+  const s = M.blank('personal'), us = M.blank('shared'), mon = H.monday(T), wk = (n: number) => M.addDays(mon, -7 + n);
+  s.challenges = [{ start: wk(-14), end: M.addDays(T, 40) }]; s.board.standard = [{ id: 'build', name: 'Martin Capital', desc: 'Future wealth' }, { id: 'train', name: 'Train', na: true }];
+  s.days = { [wk(0)]: { items: { build: 1, train: 1 }, saved: true }, [wk(1)]: { items: { build: 1, train: 2 }, saved: true }, [wk(2)]: { build: 1 } }; const raw = JSON.stringify(s.days);
+  assert.equal(H.unify(s, us, 'randy'), true); const again = JSON.stringify([s.habits, s.marks]); assert.equal(H.unify(s, us, 'randy'), false); assert.equal(JSON.stringify([s.habits, s.marks]), again); assert.equal(JSON.stringify(s.days), raw);
+  assert.deepEqual(s.habits!.map((h) => [h.name, Boolean(h.archived)]), [['Martin Capital', false], ['Entrenar', true]]);
+  const at = (n: number) => H.dot(s, s.habits!, ['randy'], wk(n)); assert.deepEqual([at(0), at(1), at(2), at(3), at(6), at(-15)], ['done', 'done', 'part', 'miss', 'rest', 'before']);
+  s.days[wk(3)] = { items: { build: 1, train: 1 }, saved: true }; assert.equal(H.unify(s, us, 'randy'), true); assert.equal(at(3), 'done'); assert.equal(s.habits!.length, 2);
+  assert.equal(H.unify(M.blank('personal'), us, 'sol'), false);
+});
+test('el mapa distingue parcial, pendiente, futuro y descanso entre dos personas', () => {
+  const s = set([habit(undefined, ago(3))], [1, 2], [1]), l = s.habits!, k = (d: string) => H.dot(s, l, H.SLOTS, d);
+  assert.deepEqual([k(ago(4)), k(ago(3)), k(ago(2)), k(ago(1)), k(T), k(M.addDays(T, 1))], ['before', 'miss', 'part', 'done', 'pending', 'future']);
+});

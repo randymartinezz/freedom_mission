@@ -5,7 +5,7 @@ var WHO = {
 };
 var weekday = (d) => (/* @__PURE__ */ new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8))).getDay();
 function due(h, d) {
-	if (d < h.start || h.archived && d >= h.archived) return false;
+	if (d < h.start || h.archived && d >= h.archived || h.off?.includes(d)) return false;
 	const k = Object.keys(h.days).filter((x) => x <= d).sort().pop();
 	return Boolean(k && h.days[k].includes(weekday(d)));
 }
@@ -268,6 +268,15 @@ function ahead(s, e, until) {
 function forecast(s, e, days) {
 	return position(s, e).cash + ahead(s, e, addDays(today(), days)).filter((d) => !(d.late && d.type === "bill" && d.usd > 0)).reduce((n, d) => n + d.usd, 0);
 }
+/** The next step of real net worth. The first one is US$100,000. */
+function milestone(s, netWorth) {
+	const steps = (s.board.roadmap?.length ? [...s.board.roadmap] : [1e5]).map((n) => n * 100).sort((a, b) => a - b), target = steps.find((n) => n > netWorth) ?? steps[steps.length - 1];
+	return {
+		target,
+		part: Math.max(0, Math.min(1, netWorth / target)),
+		left: Math.max(0, target - netWorth)
+	};
+}
 var saved = (s, goal) => s.reserves.filter((r) => r.goal === goal && r.amount).reduce((n, r) => n + toUsd(s, r.amount, account(s, r.account).cur), 0);
 /** The entity a workspace is about: Personal in a private one, the household in the shared one. */
 var main = (s) => s.entities.find((e) => e.kind === "personal") ?? s.entities.find((e) => e.kind === "family") ?? s.entities[0];
@@ -285,6 +294,14 @@ var ES = {
 	Salary: "Salario",
 	Commissions: "Comisiones",
 	"Other income": "Otros ingresos",
+	Train: "Entrenar",
+	Read: "Leer",
+	Mindset: "Mentalidad",
+	"Future wealth": "Riqueza futura",
+	"Current income": "Ingreso actual",
+	"Physical capacity": "Capacidad física",
+	Knowledge: "Conocimiento",
+	"Mental clarity": "Claridad mental",
 	Housing: "Vivienda",
 	Food: "Comida",
 	Transport: "Transporte",
@@ -1021,8 +1038,14 @@ var TOOLS = {
 			}
 			const all = consolidated(c.s), p = position(c.s, e);
 			if (all.left.length) c.miss.push(`Participación sin confirmar en: ${all.left.map((x) => es(x.name)).join(", ")}.`);
+			const g = milestone(c.s, p.netWorth);
 			return {
 				scope: "Personal, sin negocios",
+				milestone: {
+					target: $(g.target),
+					progress_percent: pct(g.part),
+					remaining: $(g.left)
+				},
 				first_record: first,
 				history: out,
 				today_with_confirmed_business_shares: $(all.netWorth),
@@ -1077,7 +1100,14 @@ var TOOLS = {
 				};
 			}).sort((a, b) => (a.priority ?? 999) - (b.priority ?? 999)) : void 0, blank = buys?.filter((b) => b.target_price === null).length;
 			if (blank) c.miss.push(`${blank} adquisiciones sin precio definido.`);
+			const nw = position(c.s, main(c.s).id).netWorth, step = milestone(c.s, nw);
 			return {
+				...c.rich ? { net_worth_milestone: {
+					target: $(step.target),
+					current: known(has(c), nw),
+					progress_percent: pct(step.part),
+					remaining: $(step.left)
+				} } : {},
 				goals: c.s.aims.filter((a) => a.kind === "money").map((a) => aim(c, a)),
 				...buys ? {
 					acquisitions: buys,

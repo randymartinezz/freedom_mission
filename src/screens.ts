@@ -49,10 +49,6 @@ const monthBar = () => `<div class="months"><button type="button" class="icon" d
 
 /* ---------------------------------------------------------------- inicio */
 
-function upcoming(days: number): Row[] {
-  const until = M.addDays(M.today(), days);
-  return ids().flatMap((e) => M.ahead(s(), e, until)).sort((a, b) => (a.date < b.date ? -1 : 1)).map((d) => ({ title: d.text, sub: `${d.late ? 'Atrasado · ' : ''}${day(d.date)}${where(d.entity)}`, value: (d.usd > 0 ? '+' : '') + cash(d.usd), tone: d.late ? 'late' : d.usd > 0 ? 'up' : '', act: d.type === 'bill' ? 'bill' : d.type === 'debt' ? 'pay-debt' : 'confirm', id: d.type === 'recurring' ? `${d.id}|${d.month}` : d.id }));
-}
 export function alerts(all = false): string[] {
   const out: string[] = [], m = M.today().slice(0, 7), many = s().entities.length > 1;
   for (const e of s().entities.filter((x) => all || mine(x.id))) {
@@ -65,34 +61,15 @@ export function alerts(all = false): string[] {
   }
   return out.map((x) => x[0].toUpperCase() + x.slice(1));
 }
-function history(of: 'netWorth' | 'cash' = 'netWorth') {
+function history() {
   const live = s().txs.filter((t) => !t.void && mine(t.entity)).map((t) => t.date).sort()[0], t = M.today().slice(0, 7), out: { x: string; y: number }[] = [];
-  if (live) for (let i = 11; i >= 0; i--) { const m = M.addMonths(t, -i); if (m >= live.slice(0, 7)) out.push({ x: m, y: pos(i ? M.monthEnd(m) : M.today())[of] }); }
+  if (live) for (let i = 11; i >= 0; i--) { const m = M.addMonths(t, -i); if (m >= live.slice(0, 7)) out.push({ x: m, y: pos(i ? M.monthEnd(m) : M.today()).netWorth }); }
   return out;
 }
-const goalsNow = () => {
-  const l = AS.sorted().filter((a) => !a.paused && A.state(s(), a).progress < 1).slice(0, 3), g = ours() || !rich() ? undefined : ctx.personal.goals.find((x) => !x.rules.every((r) => M.ruleMet(ctx.personal, x, r)));
-  return (l.length ? head('Metas') + `<div class="card card-lg bars">${l.map((a) => { const x = A.state(s(), a); return `<button type="button" class="plainb" data-do="aim" data-id="${a.id}"><span class="row-between"><span>${esc(a.title)}</span><span class="num-sm">${Math.round(x.progress * 100)}%</span></span>${meter(x.progress)}</button>`; }).join('')}</div>` : '')
-    + (ours() || !rich() ? '' : WS.teaser() || (g ? head('Próximo desbloqueo') + `<button type="button" class="goal plainb" data-go="wealth:next">${V.photo(g.image, g.name, { className: 'goal-media band', dim: true, children: `<div class="goal-over"><div class="gname">${esc(V.own(g.name))}</div></div>` })}</button>` : ''));
-};
-const habitTile = (label: string, r: H.Rate, to: string, extra = '') => `<button type="button" class="card tile" data-go="vision:today" data-track-go="${to}"><span class="label">${label}</span><span class="num">${r.done}<span class="faint"> / ${r.due}</span></span><span class="s">${extra || H.pct(r)}</span></button>`;
-
-function homeOurs(): string {
-  const t = M.today(), x = P.month(s(), t.slice(0, 7)), list = H.active(s()), c = H.couple(s()), warn = alerts();
-  return `<div class="cols"><div><section class="hero"><span class="label">Gastos del hogar en ${monthName(t.slice(0, 7)).split(' ')[0].toLowerCase()}</span><div class="num-lg">${cash(x.spent)}</div><span class="s">${x.budget ? `De ${cash(x.budget)} presupuestados, su punto de equilibrio` : 'Aún no hay presupuesto del mes'}</span></section>
-    <div class="grid-2">${tile('Ingreso recibido', cash(x.received), 'Solo lo compartido')}${tile('Ingreso proyectado', cash(x.expected), 'Aún no es dinero recibido')}</div>
-    ${head('Niveles del mes')}${levels(x)}${warn.length ? head('Requiere atención') + `<ul class="alerts">${warn.slice(0, 3).map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}</div>
-    <div>${head('Constancia en pareja')}<div class="card streak"><span class="num-lg">${c.now}</span><span><b>días seguidos los dos</b><span class="s">Mejor racha: ${c.best}</span></span></div><div class="grid-2 gap">${H.SLOTS.map((w) => habitTile(`${H.WHO[w]} hoy`, H.today(s(), list, w), 'shared', `${H.pct(H.rate(s(), list, w, H.monday(t), t))} esta semana`)).join('')}</div>${goalsNow()}</div></div>`;
-}
+/** Discipline and execution. Money appears only when something needs attention. */
 export function home(): string {
-  const head1 = `<header class="top"><h1 class="brand-title has-logo">${V.brandMark()}</h1>${tools()}</header>`;
-  if (ours()) return `<div class="scroll">${head1}${homeOurs()}</div>`;
-  const p = pos(), m = M.today().slice(0, 7), f = flowOf(m), b = flowOf(M.addMonths(m, -1)), biz = !isAll() && M.entity(s(), prefs.scope).kind === 'business', warn = alerts(), next = upcoming(14).slice(0, 5);
-  return `<div class="scroll">${head1}<div class="cols"><div><section class="hero"><span class="label">${!rich() ? 'Liquidez' : biz ? 'Valor en libros' : 'Patrimonio'}</span><div class="num-lg">${cash(rich() ? p.netWorth : p.cash)}</div>${line(history(rich() ? 'netWorth' : 'cash'))}</section>${leftNote()}
-    <div class="grid-2">${!rich() ? tile('Comprometido', cash(ids().reduce((n, e) => n + M.committed(s(), e), 0)), 'Próximos 30 días') : tile('Liquidez disponible', cash(p.available), p.reserved ? `${cash(p.reserved)} apartados` : 'Banco y efectivo', p.available < 0 ? 'late' : '')}${tile(f.net < 0 ? 'Déficit del mes' : 'Superávit del mes', cash(f.net), versus(f.net, b.net), f.net < 0 ? 'late' : '')}${tile('Ingresos del mes', cash(f.income), versus(f.income, b.income))}${tile('Gastos del mes', cash(f.expense), versus(f.expense, b.expense))}</div>
-    ${warn.length ? head('Requiere atención') + `<ul class="alerts">${warn.slice(0, 4).map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}${next.length ? head('Próximos 14 días') + rows(next, '') : ''}</div>
-    <div>${head('Hábitos de hoy')}<div class="grid-2">${habitTile('Personales', H.today(ctx.personal, H.active(ctx.personal), ctx.me), 'personal')}${habitTile('En pareja', H.today(ctx.shared, H.active(ctx.shared), ctx.me), 'shared', 'Los tuyos')}</div>
-    ${ctx.personal.board.standard.length ? (() => { const t = V.dayTally(V.standardDay(M.today())), c = V.challenge(); return `<button type="button" class="card today gap" data-go="vision:today" data-track-go="personal"><span><span class="num">${t.done}<span class="faint"> / ${t.eligible}</span></span><span class="s">Estándar diario</span></span><span><span class="num">${c.streak}</span><span class="s">días de racha</span></span></button>`; })() : ''}${biz ? '' : goalsNow()}</div></div></div>`;
+  const warn = alerts();
+  return `<div class="scroll"><header class="top"><h1 class="brand-title has-logo">${V.brandMark()}</h1><div class="tools">${gear}</div></header>${HS.tracker()}${warn.length ? head('Requiere atención') + `<ul class="alerts">${warn.slice(0, 3).map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}</div>`;
 }
 
 /* ---------------------------------------------------------------- dinero */
@@ -146,31 +123,28 @@ function debts(tiles = true): string {
 /** Always Randy's own space, whatever was on screen before. */
 export function wealth(): string {
   if (!rich() || ours()) return '';
-  const t0 = sub('wealth', 'worth'), t = t0 === 'goals' ? 'next' : t0 === 'debt' ? 'worth' : t0, p = pos(), b = M.balances(s());
-  let body = '';
-  if (t === 'next') { const W = V.wealthParts(ctx.personal.wishes!.map((w) => w.goal).filter(Boolean)); body = WS.nextUp() + (W.cards ? head('Otras metas de compra') + `<div class="stack goals">${W.cards}</div>` : ''); }
-  else if (t === 'dream') body = WS.dream();
-  else {
+  const p = pos(), b = M.balances(s());
     const val = (a: M.Account) => ({ title: es(a.name), sub: `${es(a.sub)}${where(a.entity)}`, value: cash(Math.abs(b.get(a.id)?.amt ?? 0), a.cur), act: 'account', id: a.id }), own = s().accounts.filter((a) => a.cls === 'asset' && mine(a.entity) && b.get(a.id)?.amt), real = own.filter((a) => !a.estimated), part = myPart(), biz = s().entities.filter((e) => e.kind === 'business');
     const group = (title: string, l: M.Account[], none: string) => head(title) + rows(l.map(val), none);
-    body = `<section class="hero"><span class="label">Patrimonio</span><div class="num-lg">${cash(p.netWorth)}</div>${line(history())}</section>${leftNote()}<div class="grid-2">${tile('Activos', cash(p.assets), 'Confirmados')}${tile('Deudas', cash(p.debt), 'Todas')}${tile('Liquidez disponible', cash(p.available), p.reserved ? `${cash(p.reserved)} apartados` : 'Banco y efectivo')}${tile('Patrimonio líquido', cash(p.liquidNetWorth), 'Efectivo menos deuda a corto plazo')}</div>
+    const g = M.milestone(s(), p.netWorth);
+    const body = `<section class="hero"><span class="label">Patrimonio</span><div class="num-lg">${cash(p.netWorth)}</div>${line(history())}</section>${leftNote()}<div class="card card-lg goalbar"><div class="row-between"><span>Meta: <b>${cash(g.target)}</b></span><span class="num-sm">${Math.floor(g.part * 100)}%</span></div>${meter(g.part)}<span class="s">${g.left ? `Faltan ${cash(g.left)}` : 'Meta alcanzada'}</span></div><div class="grid-2">${tile('Activos', cash(p.assets), 'Confirmados')}${tile('Deudas', cash(p.debt), 'Todas')}${tile('Liquidez disponible', cash(p.available), p.reserved ? `${cash(p.reserved)} apartados` : 'Banco y efectivo')}${tile('Patrimonio líquido', cash(p.liquidNetWorth), 'Efectivo menos deuda a corto plazo')}</div>
       ${part ? `<p class="hint">Además, tu parte de lo que tienen en pareja es ${cash(part)}. No se suma aquí para no contarla dos veces.</p>` : ''}${p.toCollect ? `<p class="hint">Te deben ${cash(p.toCollect)}. No cuenta como patrimonio ni liquidez hasta cobrarlo.</p>` : ''}
-      ${ctx.personal.board.roadmap.length ? head('Ruta de patrimonio') + V.wealthParts().roadmap : ''}
       ${head('Activos', btn('new-asset', 'Agregar'))}${rows(real.filter((a) => a.sub !== 'investment' && a.sub !== 'business').map(val), 'Sin activos todavía.')}${group('Inversiones', real.filter((a) => a.sub === 'investment'), 'Sin inversiones registradas.')}
       ${biz.length || real.some((a) => a.sub === 'business') ? head('Participación en negocios') + rows([...real.filter((a) => a.sub === 'business').map(val), ...biz.map((e) => ({ title: es(e.name), sub: e.share === null ? 'Participación sin confirmar' : e.share + '% tuyo', value: cash(M.position(s(), e.id).netWorth), act: 'entity', id: e.id }))], '') + `<p class="hint">Es el valor en libros de cada negocio.${isAll() ? '' : ' Elige Consolidado arriba para sumarlos al total.'}</p>` : ''}
       ${own.some((a) => a.estimated) ? head('Estimados') + rows(own.filter((a) => a.estimated).map(val), '') + `<p class="hint">Valen ~${cash(p.estimated)}. No suman a tu patrimonio.</p>` : ''}${debts(false)}`;
-  }
-  return `<div class="scroll">${top('Patrimonio', t === 'worth')}${tabs('wealth', t, [['worth', 'Patrimonio actual'], ['next', 'Próximas adquisiciones'], ['dream', 'Patrimonio objetivo']])}${body}</div>`;
+  return `<div class="scroll">${top('Patrimonio')}${body}</div>`;
 }
 
 /* ---------------------------------------------------------------- visión */
 
-export const onHabits = () => prefs.tab === 'vision' && sub('vision', 'today') === 'today';
+/** What one wants to live. Randy's acquisitions show only to him, only in private. */
 export function vision(): string {
-  const b = ctx.personal.board, list: [string, string][] = [['today', 'Hábitos'], ['board', 'Tablero'], ...(ours() ? [] : [...(b.vision.length ? [['life', 'Vida'] as [string, string]] : []), ...(b.businesses.length ? [['business', 'Negocios'] as [string, string]] : [])])], t0 = sub('vision', 'today'), t = list.some(([k]) => k === t0) ? t0 : 'board';
-  const bar = `${top('Visión', false)}${tabs('vision', t, list)}`;
+  const b = ctx.personal.board, own = !ours(), list: [string, string][] = own ? [...(rich() ? [['buy', 'Adquisiciones'] as [string, string]] : []), ['board', 'Metas'], ...(b.vision.length ? [['life', 'Vida'] as [string, string]] : []), ...(b.businesses.length ? [['business', 'Negocios'] as [string, string]] : [])] : [['board', 'Metas']], t0 = sub('vision', 'buy'), t = list.some(([k]) => k === t0) ? t0 : list[0][0];
+  const bar = `${top('Visión', false)}${list.length > 1 ? tabs('vision', t, list) : ''}`;
   if (t === 'life' || t === 'business') return (t === 'life' ? V.screenLife() : V.screenBusiness()).replace('<div class="scroll">', `<div class="scroll">${bar}<div class="row-end">${btn(t === 'life' ? 'edit-life' : 'edit-business', 'Actualizar avance')}</div>`);
-  return `<div class="scroll">${bar}${t === 'today' ? HS.tracker() : AS.board()}</div>`;
+  if (t !== 'buy') return `<div class="scroll">${bar}${AS.board()}</div>`;
+  const cards = V.wealthParts(ctx.personal.wishes!.map((w) => w.goal).filter(Boolean)).cards;
+  return `<div class="scroll">${bar}${WS.nextUp()}${WS.dream()}${cards ? head('Otras metas de compra') + `<div class="stack goals">${cards}</div>` : ''}</div>`;
 }
 
 /* ---------------------------------------------------------------- informes y ajustes */

@@ -241,8 +241,8 @@ button.tile { text-align: left; }
 .cal b { font-size: 12px; color: var(--text-3); font-weight: 500; }
 .cal button { display: grid; justify-items: center; gap: 3px; min-height: 54px; padding: 4px 0; border-radius: 12px; } .cal button:disabled { opacity: .4; cursor: default; } .cal small { font-size: 12px; } .cal .now { background: rgba(255, 255, 255, .13); }
 .gridtable.solo th:first-child { width: 70%; }
-.days { border: 0; margin: 0; padding: 12px 16px; background: rgba(255, 255, 255, .085); display: flex; justify-content: space-between; gap: 4px; position: relative; }
-.days legend { float: left; width: 100%; margin-bottom: 8px; } .days button { width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, .1); font-weight: 600; } .days .on { background: var(--accent); color: #fff; }
+.days { border: 0; margin: 0; min-width: 0; padding: 12px 16px; background: rgba(255, 255, 255, .085); display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); justify-items: center; gap: 4px; }
+.days legend { float: left; grid-column: 1 / -1; justify-self: start; margin-bottom: 8px; } .days button { width: 38px; max-width: 100%; aspect-ratio: 1; min-height: 0; padding: 0; border-radius: 50%; background: rgba(255, 255, 255, .1); font-weight: 600; } .days .on { background: var(--accent); color: #fff; }
 .sheet .f:has(+ .days) { border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important; } .sheet .days + .f { border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; }
 .pic { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 6px 0; } .pic img { width: 52px; height: 52px; object-fit: cover; border-radius: 12px; }
 .wide-img, .more .wide { width: 100%; max-height: 300px; object-fit: cover; border-radius: 22px; }
@@ -307,3 +307,11 @@ button.tile { text-align: left; }
 .scroll > .daybar + .plan { margin-top: 10px; } .top + .daybar { margin-top: -10px; }
 @media (max-width: 350px) { .plan .sums { padding: 12px; } .plan .sums b { font-size: 21px; } .plan .sums .s { font-size: 12px; white-space: nowrap; } .plan .sums > div + div { padding-left: 12px; } .plan th { width: 52%; } .plan td, .plan thead th + th { width: 24%; } .plan tr > * { padding-left: 4px; font-size: 13.5px; } .plan .pcell { font-size: 14px; } .plan .cap .pcell, .plan .lv .pcell, .plan .sum > * { font-size: 12.5px; } .plan .sec tr:not(.cap) .pcell { padding-left: 12px; } .plan .cap .pcell { column-gap: 0; } .plan tr > :first-child { padding-left: 12px; } .plan tr > :last-child { padding-right: 12px; } }
 @media (max-width: 899px) { .plan td { white-space: nowrap; letter-spacing: -.012em; } }
+
+/* nothing on screen can be selected, except what is being typed */
+* { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } input, textarea { -webkit-user-select: text; user-select: text; }
+.maphead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 18px; } .maphead h2 { white-space: nowrap; font-size: 18px; font-weight: 700; letter-spacing: -.018em; margin: 0; } .maphead .subs { margin: 0; padding: 0; gap: 5px; overflow: visible; } .maphead .subs button { padding: 7px 10px; min-height: 34px; font-size: 13px; }
+#missionmap .mm-grid { margin-top: 16px; } #missionmap .mm-dot { padding: 0; } .mm-grid button.mm-dot { position: relative; } .mm-grid button.mm-dot::before { content: ''; position: absolute; inset: -9px -7px; }
+.mm-dot.part { background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); border: 1.5px solid var(--accent); } .mm-dot.rest { background: var(--recovery); border: 0; } .mm-dot.pending { background: none; border: 1.5px solid #fff; } .mm-dot.miss { background: none; border: 1.5px solid rgba(255, 255, 255, .42); } .mm-dot.future { background: rgba(255, 255, 255, .13); border: 0; } .mm-dot.before { background: none; border: 1px dotted rgba(255, 255, 255, .22); }
+#missionmap .mm-legend { flex-wrap: wrap; gap: 8px 14px; } #missionmap .mm-legend .mm-dot { width: 9px; height: 9px; flex: none; margin: 0; box-shadow: none; }
+#missionmap .text { font-size: 13px; } .goalbar { display: grid; gap: 9px; margin: 4px 0 12px; }
