@@ -1,5 +1,6 @@
 /* Invented records, dated around today, to try the app before using real ones. */
 import * as M from './model.ts';
+import * as P from './planner.ts';
 import board from './example-board.json';
 
 export function example(): M.State {
@@ -26,8 +27,7 @@ export function example(): M.State {
   M.entity(s, mg).share = 100;
 
   const person = (name: string, type: string, company = '') => { const c = { id: M.uid(), name, type, company }; s.contacts.push(c); return c.id; };
-  const ana = person('Ana Example', 'Client', 'Coral Studio'), leo = person('Leo Sample', 'Client', 'Sample Dental'),
-    mia = person('Mia Demo', 'Lead', 'Demo Fitness'), ivo = person('Ivo Test', 'Lead', 'Test Realty'), ven = person('Example Sound Rental', 'Supplier');
+  const ana = person('Ana Example', 'Client', 'Coral Studio'), leo = person('Leo Sample', 'Client', 'Sample Dental'), ven = person('Example Sound Rental', 'Supplier');
 
   const put = (dir: 'in' | 'out', en: string, a: string, c: string, d: string, v: number, memo: string, contact?: string) => {
     if (d <= now) M.move(s, dir, { entity: en, date: d, account: a, category: cat(en, dir === 'in' ? 'income' : 'expense', c), amount: v * 100, memo, contact });
@@ -56,9 +56,18 @@ export function example(): M.State {
   s.recurring.push(
     { id: M.uid(), dir: 'in', entity: me, name: 'Monthly salary', amount: 180000, account: bank, category: cat(me, 'income', 'Salary'), day: 1, from: M.addDays(now, 1), skipped: [] },
     { id: M.uid(), dir: 'out', entity: mg, name: 'Tools', amount: 9500, account: biz, category: cat(mg, 'expense', 'Software'), day: 3, from: M.addDays(now, 1), skipped: [] });
-  const deal = (contact: string, name: string, value: number, stage: M.Deal['stage']) => s.deals.push({ id: M.uid(), entity: mg, contact, name, value: value * 100, cur: 'USD', stage, since: M.addDays(now, -12) });
-  deal(mia, 'Booking website', 1500, 'Proposal'); deal(ivo, 'Property landing page', 900, 'Contacted'); deal(leo, 'Online campaign', 600, 'Lead'); deal(ana, 'Website redesign', 2400, 'Won');
-  s.tasks.push({ id: M.uid(), title: 'Follow up on the proposal', due: now, contact: mia, entity: mg }, { id: M.uid(), title: 'Ask about the late payment', due: M.addDays(now, 1), contact: leo, entity: mg });
+  // the plan repeats what the invented ledger shows for last month, so it has no figures of its own
+  const last = M.addMonths(m0, -1), seen = (en: string, cls: 'income' | 'expense', o: P.Owner) => {
+    for (const [id, usd] of M.flow(s, en, last).byCategory) {
+      const c = M.account(s, id);
+      if (c.cls !== cls || c.name.startsWith('Contribution')) continue;
+      const l = P.add(s, cls, o, m0, { name: c.name, amount: usd, cur: 'USD', category: c.name, ...(o === 'shared' ? { payer: 'randy', split: { mode: 'percent', randy: 50 } } : {}) }, true);
+      const t = s.txs.find((x) => x.date.startsWith(m0) && x.kind === cls && x.lines.some((y) => y.a === id));
+      if (t && c.name !== 'Transport') P.link(s, l, m0, t.id);
+    }
+  };
+  P.plan(s).share = 50;
+  seen(me, 'income', 'randy'); seen(me, 'expense', 'randy'); seen(fam, 'expense', 'shared');
   M.reserve(s, 'dads-car', bank, 60000);
   s.log = [];
   return s;

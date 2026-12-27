@@ -1,9 +1,11 @@
 # Freedom Mission 2
 
-A private financial system: part app, part light CRM. Personal, family and
+A private financial system with a monthly planner for two people. Personal, family and
 business money stay apart, and every total comes from one ledger.
 
 - `src/model.ts`: the financial rules. No screens, no storage. Read this first.
+- `src/planner.ts`: the monthly plan. It links to ledger records and never copies them.
+  `src/plan-screen.ts` and `src/plan-forms.ts` show it.
 - `src/screens.ts`, `src/forms.ts`, `src/ui.ts`: what you see and fill in.
 - `src/main.ts`: navigation, saving, access. `src/store.ts`: where data is kept.
 - `src/vision.js`: the original Vision Board. `src/example.ts`: invented records.

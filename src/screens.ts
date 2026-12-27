@@ -43,9 +43,10 @@ const leftNote = () => (left().length ? `<p class="hint">Not included until you 
 const versus = (now: number, was: number) => (was || now ? `${now === was ? 'Same as' : (now > was ? '+' : '-') + cash(Math.abs(now - was)) + ' vs'} last month` : '');
 
 const top = (title: string) => `<header class="top"><h1 class="screen-title">${title}</h1>${tools()}</header>`;
+export const gear = `<button type="button" class="icon" data-tab="settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" stroke-linecap="round"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>`;
 export const tools = () => `<div class="tools"><label class="sr" for="scope">Entity</label><select id="scope" data-scope>
   <option value="all"${isAll() ? ' selected' : ''}>Consolidated</option>${s.entities.map((e) => `<option value="${e.id}"${e.id === prefs.scope ? ' selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
-  <button type="button" class="icon" data-tab="settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" stroke-linecap="round"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></div>`;
+  ${gear}</div>`;
 const monthBar = () => `<div class="months"><button type="button" class="icon" data-month="-1" aria-label="Previous month">‹</button><span>${monthName(view.month)}</span><button type="button" class="icon" data-month="1" aria-label="Next month"${view.month >= M.today().slice(0, 7) ? ' disabled' : ''}>›</button></div>`;
 
 /* ---------------------------------------------------------------- home */
@@ -53,8 +54,7 @@ const monthBar = () => `<div class="months"><button type="button" class="icon" d
 function upcoming(days: number): Row[] {
   const until = M.addDays(M.today(), days);
   const due = ids().flatMap((e) => M.ahead(s, e, until)).map((d) => ({ date: d.date, row: { title: d.text, sub: `${d.late ? 'Late · ' : ''}${day(d.date)}${where(d.entity)}`, value: (d.usd > 0 ? '+' : '') + cash(d.usd), tone: (d.late ? 'late' : d.usd > 0 ? 'up' : '') as Row['tone'], act: d.type === 'bill' ? 'bill' : d.type === 'debt' ? 'pay-debt' : 'confirm', id: d.type === 'recurring' ? `${d.id}|${d.month}` : d.id } }));
-  const tasks = s.tasks.filter((t) => !t.done && t.due <= until).map((t) => ({ date: t.due, row: { title: t.title, sub: `${t.due < M.today() ? 'Late · ' : ''}${day(t.due)}${t.contact ? ' · ' + M.contactName(s, t.contact) : ''}`, act: 'task', id: t.id, side: btn('done', 'Done', t.id) } }));
-  return [...due, ...tasks].sort((a, b) => (a.date < b.date ? -1 : 1)).map((x) => x.row);
+  return due.sort((a, b) => (a.date < b.date ? -1 : 1)).map((x) => x.row);
 }
 
 export function alerts(): string[] {
@@ -153,30 +153,6 @@ export function moneyScreen(): string {
   const t = sub('money', 'ledger');
   const body = t === 'income' ? categories('income') : t === 'expenses' ? categories('expense') : t === 'collect' ? bills('in') : t === 'pay' ? bills('out') : t === 'accounts' ? accounts() : t === 'plan' ? plan() : ledger();
   return `<div class="scroll">${top('Money')}${tabs('money', t, [['ledger', 'Ledger'], ['income', 'Income'], ['expenses', 'Expenses'], ['collect', 'To collect'], ['pay', 'To pay'], ['accounts', 'Accounts'], ['plan', 'Plan']])}${body}</div>`;
-}
-
-/* ---------------------------------------------------------------- crm */
-
-export function crm(): string {
-  // opportunities belong to businesses, so Personal and Family show them all
-  const one = !isAll() && M.entity(s, prefs.scope).kind === 'business';
-  const t = sub('crm', 'pipeline'), deals = s.deals.filter((d) => !one || mine(d.entity)), usd = (l: M.Deal[]) => l.reduce((n, d) => n + M.toUsd(s, d.value, d.cur), 0);
-  let body = '';
-  if (t === 'pipeline') {
-    const live = deals.filter((d) => d.stage !== 'Won' && d.stage !== 'Lost');
-    body = `<div class="grid-2">${tile('In progress', cash(usd(live)), `${live.length} open`)}${tile('Won', cash(usd(deals.filter((d) => d.stage === 'Won'))), `${deals.filter((d) => d.stage === 'Won').length} closed`)}</div>
-      <p class="hint">Estimated values. A won opportunity counts as income only when you collect it.</p>${head('Pipeline', btn('new-deal', 'Add'))}
-      <div class="board">${M.STAGES.map((st) => { const l = deals.filter((d) => d.stage === st); return `<section><header><span>${st}</span><span class="faint">${l.length ? cash(usd(l)) : ''}</span></header>${l.map((d) => `<article class="card deal"><button type="button" class="hit" data-do="deal" data-id="${d.id}"><span class="l"><span class="t">${esc(d.name)}</span><span class="s">${esc(M.contactName(s, d.contact))}${one ? '' : ' · ' + esc(nameOf(d.entity))}</span></span><span class="v">${cash(d.value, d.cur)}</span></button>
-        <div class="row-between"><label class="sr" for="st-${d.id}">Stage of ${esc(d.name)}</label><select id="st-${d.id}" data-stage="${d.id}">${M.STAGES.map((x) => `<option${x === st ? ' selected' : ''}>${x}</option>`).join('')}</select>${st === 'Won' && !d.bill ? btn('deal-bill', 'Add to collect', d.id) : ''}</div></article>`).join('') || '<p class="empty">None</p>'}</section>`; }).join('')}</div>`;
-  } else if (t === 'contacts') {
-    const q = view.find.toLowerCase(), bal = (c: string, dir: string) => s.bills.filter((b) => b.contact === c && b.dir === dir).reduce((n, b) => n + (M.open(s, b) ? M.toUsd(s, M.open(s, b), b.cur) : 0), 0);
-    body = `<input class="find" id="find" type="search" data-find placeholder="Search contacts" aria-label="Search contacts" value="${esc(view.find)}">${head('Contacts', btn('new-contact', 'Add'))}<div id="found">${rows([...s.contacts].filter((c) => `${c.name} ${c.company ?? ''} ${c.type}`.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name)).map((c) => { const i = bal(c.id, 'in'), o = bal(c.id, 'out'); return { title: c.name, sub: [c.type, c.company, i ? 'owes you' : o ? 'you owe' : ''].filter(Boolean).join(' · '), value: i ? cash(i) : o ? cash(-o) : '', act: 'contact', id: c.id }; }), q ? 'No contacts match.' : 'Add clients, suppliers and creditors here.')}</div>`;
-  } else {
-    const row = (x: M.Task): Row => ({ title: x.title, sub: `${x.done ? 'Done ' + day(x.done) : (x.due < M.today() ? 'Late · ' : '') + day(x.due)}${x.contact ? ' · ' + M.contactName(s, x.contact) : ''}`, act: 'task', id: x.id, tone: x.done ? 'off' : '', side: btn('done', x.done ? 'Reopen' : 'Done', x.id) });
-    const by = [...s.tasks].sort((a, b) => (a.due < b.due ? -1 : 1));
-    body = `${head('Follow-ups', btn('new-task', 'Add'))}${rows(by.filter((x) => !x.done).map(row), 'No follow-ups pending.')}${by.some((x) => x.done) ? head('Done') + rows(by.filter((x) => x.done).slice(-10).map(row), '') : ''}`;
-  }
-  return `<div class="scroll">${top('CRM')}${tabs('crm', t, [['pipeline', 'Pipeline'], ['contacts', 'Contacts'], ['tasks', 'Follow-ups']])}${body}</div>`;
 }
 
 /* ---------------------------------------------------------------- wealth */

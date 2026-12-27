@@ -5,6 +5,9 @@ import * as V from './vision.js';
 import * as M from './model.ts';
 import * as F from './forms.ts';
 import * as S from './screens.ts';
+import * as P from './planner.ts';
+import * as PF from './plan-forms.ts';
+import * as PS from './plan-screen.ts';
 import * as pin from './pin.ts';
 import * as store from './store.ts';
 import { btn, esc, sheet, ui, type Form } from './ui.ts';
@@ -12,7 +15,7 @@ import { example } from './example.ts';
 
 const app = document.getElementById('app')!;
 const { prefs } = store;
-const TABS = ['home', 'money', 'crm', 'wealth', 'vision'] as const;
+const TABS = ['home', 'money', 'planner', 'wealth', 'vision'] as const;
 const PIN_LENGTH = 4;
 
 let s: M.State | null = null;
@@ -28,7 +31,8 @@ function adopt(next: M.State) {
   refresh();
 }
 function refresh() {
-  F.use(s!);
+  P.plan(s!);
+  F.use(s!); PF.use(s!); PS.use(s!);
   S.use(s!, keep);
 }
 function keep() {
@@ -78,16 +82,16 @@ function gateView(): string {
 const ICONS: Record<string, string> = {
   home: '<path d="M3 11.2 12 4l9 7.2M5.5 10v9.5h13V10" stroke-linecap="round" stroke-linejoin="round"/>',
   money: '<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5" stroke-linecap="round" stroke-linejoin="round"/>',
-  crm: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3 19c.5-3.4 2.9-5.2 6-5.2s5.500 1.800 6 5.200M16 5.600a3 3 0 0 1 0 5.800M18 14.300c1.700.700 2.700 2.300 3 4.700" stroke-linecap="round"/>',
+  planner: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8.500 3v4M15.500 3v4M9.500 10v10M4 15h16" stroke-linecap="round"/>',
   wealth: '<path d="M6.2 4h11.6l3.2 5-9 11-9-11zM3 9h18M9 9l3 11M15 9l-3 11" stroke-linejoin="round"/>',
   vision: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.8"/>'
 };
-const nav = () => `<nav class="nav" aria-label="Main">${TABS.map((t) => `<button type="button" class="${prefs.tab === t ? 'on' : ''}" data-tab="${t}"${prefs.tab === t ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">${ICONS[t]}</svg><span>${t === 'crm' ? 'CRM' : t[0].toUpperCase() + t.slice(1)}</span></button>`).join('')}</nav>
+const nav = () => `<nav class="nav" aria-label="Main">${TABS.map((t) => `<button type="button" class="${prefs.tab === t ? 'on' : ''}" data-tab="${t}"${prefs.tab === t ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">${ICONS[t]}</svg><span>${t[0].toUpperCase() + t.slice(1)}</span></button>`).join('')}</nav>
   <button type="button" class="plus" data-do="quick" aria-label="Add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg></button>`;
 
 function screen(): string {
   const t = prefs.tab;
-  return t === 'money' ? S.moneyScreen() : t === 'crm' ? S.crm() : t === 'wealth' ? S.wealth() : t === 'vision' ? S.vision() : t === 'settings' ? S.settings(pin.hasPin()) : S.home();
+  return t === 'money' ? S.moneyScreen() : t === 'planner' ? PS.planner(S.gear) : t === 'wealth' ? S.wealth() : t === 'vision' ? S.vision() : t === 'settings' ? S.settings(pin.hasPin()) : S.home();
 }
 function render() {
   if (gate !== 'open') { app.className = 'app'; app.innerHTML = gateView(); return; }
@@ -182,22 +186,23 @@ const sure = (title: string, about: string, button: string, act: () => void): Fo
 /* ---------------------------------------------------------------- actions */
 
 const me = () => (prefs.scope === 'all' ? s!.entities[0].id : prefs.scope);
-const business = () => (M.entity(s!, me()).kind === 'business' ? me() : s!.entities.find((e) => e.kind === 'business')?.id ?? me());
 const stamp = () => M.today();
 const actions: Record<string, (id: string) => unknown> = {
   close, open: () => go('open'),
   quick: () => open(() => F.quick(me())),
   'new-account': () => open(() => F.accountForm(me(), 'cash')), 'new-asset': () => open(() => F.accountForm(me(), 'asset')), 'new-debt': () => open(() => F.accountForm(me(), 'debt')),
   account: (id) => open(() => F.accountView(id)), reconcile: (id) => open(() => F.reconcile(id)), revalue: (id) => open(() => F.revalue(id)), 'pay-debt': (id) => open(() => F.payDebt(id)), buy: () => open(() => F.buy(me())),
-  'new-in': (id) => open(() => F.billForm('in', id ? business() : me(), id)), 'new-out': () => open(() => F.billForm('out', me())), bill: (id) => open(() => F.settle(id)), 'move-bill': (id) => open(() => F.moveBill(id)),
+  'new-in': () => open(() => F.billForm('in', me())), 'new-out': () => open(() => F.billForm('out', me())), bill: (id) => open(() => F.settle(id)), 'move-bill': (id) => open(() => F.moveBill(id)),
   'cancel-bill': (id) => open(() => sure('Cancel it?', 'What was already paid stays in the ledger. The rest stops counting as pending.', 'Cancel it', () => { s!.bills.find((b) => b.id === id)!.cancelled = true; })),
   recurring: (id) => open(() => F.recurring(me(), id)), confirm: (key) => open(() => F.confirmRecurring(key)),
   skip: (key) => { const [id, m] = key.split('|'); commit('Recurring item skipped', () => s!.recurring.find((r) => r.id === id)!.skipped.push(m)); close(); redraw(); },
   budget: () => open(() => F.budget(me())), tx: (id) => open(() => F.txView(id)),
-  'new-contact': () => open(() => F.contactForm()), 'edit-contact': (id) => open(() => F.contactForm(id)), contact: (id) => open(() => F.contactView(id)),
-  'new-deal': (id) => open(() => F.dealForm(business(), '', id)), deal: (id) => open(() => F.dealForm(me(), id)), 'deal-bill': (id) => open(() => F.billForm('in', me(), '', s!.deals.find((d) => d.id === id))),
-  'new-task': (id) => open(() => F.taskForm('', id)), task: (id) => open(() => F.taskForm(id)),
-  done: (id) => { commit('Follow-up updated', () => { const t = s!.tasks.find((x) => x.id === id)!; t.done = t.done ? undefined : M.today(); }); redraw(); },
+  'plan-income': (o) => open(() => PF.add('income', o as P.Owner)), 'plan-expense': (o) => open(() => PF.add('expense', o as P.Owner)),
+  'plan-line': (id) => open(() => PF.line(id)), 'plan-remove': (id) => open(() => PF.remove(id)), 'plan-link': (id) => open(() => PF.link(id)), 'plan-record': (id) => open(() => PF.record(id)), 'plan-confirm': (id) => open(() => PF.confirm(id)),
+  'plan-loose': (key) => open(() => PF.loose(key)), 'plan-assign': (key) => open(() => PF.assign(key)), 'plan-targets': () => open(() => PF.targets()), 'plan-bring': () => open(() => PF.bring()),
+  'plan-pick': (key) => { const [l, t] = key.split('|'); commit('Movement linked to the plan', () => P.link(s!, P.plan(s!).lines.find((x) => x.id === l)!, PS.pv.month, t)); redraw(); open(() => PF.line(l)); toast('Linked'); },
+  'plan-unlink': (id) => { const l = P.plan(s!).proofs.find((x) => x.id === id)!.line; commit('Plan entry unlinked', () => { const p = P.plan(s!); p.proofs = p.proofs.filter((x) => x.id !== id); }); redraw(); open(() => PF.line(l)); },
+  'plan-today': () => { PS.pv.month = M.today().slice(0, 7); redraw(); },
   reserve: (id) => open(() => F.reserveForm(id)), 'edit-life': () => open(() => F.lifeForm()), 'edit-business': () => open(() => F.businessForm()), 'new-period': () => open(() => F.periodForm()),
   entity: (id) => open(() => F.entityForm(id)), rate: () => open(() => F.rateForm()), 'new-decision': () => open(() => F.decisionForm(me())),
   'go-settings': () => { prefs.sub.settings = 'entities'; show('settings'); },
@@ -206,6 +211,7 @@ const actions: Record<string, (id: string) => unknown> = {
   raw: () => download('freedom-mission-raw.json', localStorage.getItem(store.KEY) ?? '', 'application/json'),
   restore: () => pick((data) => {
     const next = M.check(data);
+    if (next.planner && !P.sound(next.planner)) throw new Error('The plan in this backup is damaged');
     if (gate !== 'open') return begin(next, true);
     open(() => sure('Restore this backup?', `It has ${next.txs.length} movements and replaces everything on this device.`, 'Replace', () => { throw { next }; }));
   }),
@@ -258,7 +264,7 @@ async function press(key: string) {
 /* ---------------------------------------------------------------- events */
 
 document.addEventListener('click', (e) => {
-  const hit = (e.target as Element).closest<HTMLElement>('[data-key],[data-tab],[data-sub],[data-go],[data-month],[data-seg],[data-std],[data-save],[data-do]');
+  const hit = (e.target as Element).closest<HTMLElement>('[data-key],[data-tab],[data-sub],[data-go],[data-month],[data-plan],[data-seg],[data-std],[data-save],[data-do]');
   if (!hit) return;
   const d = hit.dataset;
   if (d.key) return void press(d.key);
@@ -273,6 +279,7 @@ document.addEventListener('click', (e) => {
     if (bar) { bar.scrollLeft = at; bar.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     return;
   }
+  if (d.plan) { PS.pv.month = M.addMonths(PS.pv.month, Number(d.plan)); return redraw(); }
   if (d.month) { S.view.month = M.addMonths(S.view.month, Number(d.month)); return redraw(); }
   if (d.seg) { ui.v[d.seg] = d.v!; ui.error = ''; return drawSheet(`[data-seg="${d.seg}"][data-v="${d.v}"]`); }
   void Promise.resolve().then(() => actions[d.do!]?.(d.id ?? '')).catch(fail);
@@ -290,10 +297,9 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const el = e.target as HTMLSelectElement | HTMLInputElement;
   if ('scope' in el.dataset) { prefs.scope = el.value; store.savePrefs(); redraw(); document.getElementById('scope')?.focus(); return; }
-  if (el.dataset.stage) {
-    const d = s!.deals.find((x) => x.id === el.dataset.stage)!;
-    commit(`${d.name}: ${el.value}`, () => { const x = s!.deals.find((y) => y.id === d.id)!; x.stage = el.value as M.Deal['stage']; x.since = M.today(); });
-    redraw(); toast(`Moved to ${el.value}`); return;
+  if ('planMonth' in el.dataset || 'planYear' in el.dataset) {
+    PS.pv.month = 'planMonth' in el.dataset ? `${PS.pv.month.slice(0, 4)}-${el.value}` : `${el.value}-${PS.pv.month.slice(5)}`;
+    redraw(); document.getElementById(el.id)?.focus(); return;
   }
   // a choice can change which fields apply
   if (el.closest('.sheet') && (el.tagName === 'SELECT' || el.type === 'date')) drawSheet(el.id);
@@ -354,7 +360,9 @@ window.addEventListener('storage', (e) => {
 });
 
 try {
+  if (prefs.tab === 'crm') prefs.tab = 'planner';
   const saved = store.load();
+  if (saved?.planner && !P.sound(saved.planner)) throw new Error('damaged');
   if (saved) { adopt(saved); gate = pin.hasPin() && !pin.isOpen() ? 'pin' : 'open'; }
 } catch { gate = 'broken'; }
 render();

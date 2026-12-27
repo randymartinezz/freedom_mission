@@ -38,11 +38,11 @@ function categoryOf(v: Values, dir: string, e: string): string {
   if (!v.category) throw new Error('Choose a category');
   return v.category;
 }
-const rateFields = (curs: M.Cur[], date: string): Field[] => [...new Set(curs)].filter((c) => c !== 'USD').flatMap((c): Field[] => [
+export const rateFields = (curs: M.Cur[], date: string): Field[] => [...new Set(curs)].filter((c) => c !== 'USD').flatMap((c): Field[] => [
   { n: 'rate' + c, label: `${c} for 1 USD`, t: 'number', v: String(M.rateOn(s, c, date) ?? ''), hint: 'Saved with this date' },
   { n: 'source' + c, label: `${c} rate source`, v: s.rates.filter((r) => r.cur === c).pop()?.source ?? '' }
 ]);
-function keepRates(v: Values, curs: M.Cur[], date: string) {
+export function keepRates(v: Values, curs: M.Cur[], date: string) {
   for (const c of new Set(curs)) if (c !== 'USD') {
     if (!v['source' + c]?.trim()) throw new Error('Enter where the exchange rate comes from');
     if (Number(v['rate' + c]) !== M.rateOn(s, c, date)) M.setRate(s, date, c, Number(v['rate' + c]), v['source' + c].trim());
@@ -58,7 +58,7 @@ const pickCash = (v: Values, e: string, more?: (a: M.Account) => boolean): [stri
 
 /* ---------------------------------------------------------------- money */
 
-const MORE: [string, string][] = [['new-in', 'To collect'], ['new-out', 'To pay'], ['pay-debt', 'Debt payment'], ['buy', 'Buy an asset'], ['new-deal', 'Opportunity'], ['new-contact', 'Contact'], ['new-task', 'Follow-up']];
+const MORE: [string, string][] = [['new-in', 'To collect'], ['new-out', 'To pay'], ['pay-debt', 'Debt payment'], ['buy', 'Buy an asset']];
 
 export function quick(e: string, dir = 'out'): Form {
   return {
@@ -200,18 +200,16 @@ export function buy(e: string): Form {
 
 /* ---------------------------------------------------------------- bills, recurring, plan */
 
-export function billForm(dir: 'in' | 'out', e: string, contact = '', deal?: M.Deal): Form {
+export function billForm(dir: 'in' | 'out', e: string): Form {
   return {
     title: dir === 'in' ? 'Money to collect' : 'Bill to pay', what: dir === 'in' ? 'Collection added' : 'Bill added',
-    values: { entity: deal?.entity ?? e, contact: deal?.contact ?? contact, memo: deal?.name ?? '', amount: plain(deal?.value), cur: deal?.cur ?? 'USD' },
+    values: { entity: e, cur: 'USD' },
     fields: (v) => [{ n: 'amount', label: 'Amount', t: 'money' }, { n: 'cur', label: 'Currency', t: 'select', o: CUR }, ...rateFields([v.cur as M.Cur], M.today()), ...contactFields(v, dir === 'in' ? 'Who owes you' : 'Who you owe', false), { n: 'memo', label: 'What for' },
       { n: 'due', label: dir === 'in' ? 'Expected on' : 'Due on', t: 'date', v: M.addDays(M.today(), 15) }, { n: 'entity', label: 'Entity', t: 'select', o: entities() }, { n: 'x', label: dir === 'in' ? 'It becomes income only when you collect it.' : 'It becomes an expense only when you pay it.', t: 'note' }],
     submit: (v) => {
       const amount = cents(v.amount); if (!amount) throw new Error('Enter an amount above zero');
       keepRates(v, [v.cur as M.Cur], M.today());
-      const b: M.Bill = { id: M.uid(), dir, entity: v.entity, contact: need(contactOf(v, dir === 'in' ? 'Client' : 'Supplier'), 'Choose a contact'), memo: need(v.memo, 'Enter what it is for'), amount, cur: v.cur as M.Cur, issued: M.today(), due: need(v.due, 'Choose a date') };
-      s.bills.push(b);
-      if (deal) deal.bill = b.id;
+      s.bills.push({ id: M.uid(), dir, entity: v.entity, contact: need(contactOf(v, dir === 'in' ? 'Client' : 'Supplier'), 'Choose a contact'), memo: need(v.memo, 'Enter what it is for'), amount, cur: v.cur as M.Cur, issued: M.today(), due: need(v.due, 'Choose a date') });
     }
   };
 }
@@ -279,58 +277,6 @@ export function txView(id: string): Form {
       ...(t.void ? [{ n: 'y', label: `Voided ${day(t.void.at.slice(0, 10))}: ${t.void.reason}`, t: 'note' } as Field] : [{ n: 'reason', label: 'Reason to void it', hint: `It stays visible and stops counting.${t.pair ? ' The linked record is voided too.' : ''}` }])],
     submit: t.void ? undefined : (v) => M.voidTx(s, id, need(v.reason, 'Enter the reason')),
     extra: () => `<div class="more"><span class="label">Both sides</span>${rows(t.lines.map((l) => { const a = M.account(s, l.a), c = a.cls === 'asset' || a.cls === 'liability' ? a.cur : 'USD'; return { title: a.name, sub: c === 'USD' ? a.cls : `${a.cls} · ${cash(l.usd, 'USD', true)}`, value: cash(c === 'USD' ? l.usd : l.amt, c, true) }; }), '')}</div>`
-  };
-}
-
-/* ---------------------------------------------------------------- CRM */
-
-const TYPES: [string, string][] = ['Client', 'Lead', 'Supplier', 'Creditor', 'Partner', 'Family', 'Other'].map((x) => [x, x]);
-export function contactForm(id = ''): Form {
-  const c = s.contacts.find((x) => x.id === id);
-  return {
-    title: c ? 'Edit contact' : 'New contact', what: 'Contact saved', values: c ? { name: c.name, type: c.type, company: c.company ?? '', phone: c.phone ?? '', email: c.email ?? '', notes: c.notes ?? '' } : { type: 'Lead' },
-    fields: () => [{ n: 'name', label: 'Name' }, { n: 'type', label: 'Type', t: 'select', o: TYPES }, { n: 'company', label: 'Company', opt: true }, { n: 'phone', label: 'Phone', t: 'tel', opt: true }, { n: 'email', label: 'Email', t: 'email', opt: true }, { n: 'notes', label: 'Notes', t: 'area', opt: true }],
-    submit: (v) => { const x = { name: need(v.name, 'Enter a name'), type: v.type, company: v.company, phone: v.phone, email: v.email, notes: v.notes }; if (c) Object.assign(c, x); else s.contacts.push({ id: M.uid(), ...x }); }
-  };
-}
-export function contactView(id: string): Form {
-  const c = s.contacts.find((x) => x.id === id)!;
-  const bills = s.bills.filter((b) => b.contact === id && M.open(s, b)), txs = s.txs.filter((t) => t.contact === id && !t.void).sort((a, b) => (a.date < b.date ? 1 : -1));
-  const total = (cls: M.Cls) => txs.reduce((n, t) => n + t.lines.filter((l) => M.account(s, l.a).cls === cls).reduce((m, l) => m + Math.abs(l.usd), 0), 0);
-  const debts = s.accounts.filter((a) => a.contact === id && a.cls === 'liability' && M.owed(s, a.id) > 0);
-  return {
-    title: c.name, fields: () => [{ n: 'x', label: [c.type, c.company].filter(Boolean).join(' · '), t: 'note' }, ...(c.notes ? [{ n: 'y', label: c.notes, t: 'note' } as Field] : [])],
-    extra: () => `<div class="more"><div>${c.phone ? `<a class="mini" href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}">${esc(c.phone)}</a>` : ''}${c.email ? `<a class="mini" href="mailto:${esc(encodeURIComponent(c.email).replace('%40', '@'))}">${esc(c.email)}</a>` : ''}${btn('edit-contact', 'Edit', id)}${btn('new-task', 'Follow-up', id)}${btn('new-deal', 'Opportunity', id)}${btn('new-in', 'To collect', id)}</div>
-      <div class="grid-2"><div class="card tile"><span class="label">Collected</span><span class="num">${cash(total('income'))}</span></div><div class="card tile"><span class="label">Paid to them</span><span class="num">${cash(total('expense'))}</span></div></div>
-      <span class="label">Open</span>${rows([
-        ...bills.map((b) => ({ title: b.memo, sub: `${b.dir === 'in' ? 'Owes you' : 'You owe'} · ${M.billStatus(s, b)} · ${day(b.due)}`, value: cash(M.open(s, b), b.cur), tone: (b.due < M.today() ? 'late' : '') as 'late' | '', act: 'bill', id: b.id })),
-        ...debts.map((a) => ({ title: a.name, sub: 'Debt', value: cash(M.owed(s, a.id), a.cur), act: 'account', id: a.id })),
-        ...s.deals.filter((d) => d.contact === id && d.stage !== 'Won' && d.stage !== 'Lost').map((d) => ({ title: d.name, sub: d.stage, value: cash(d.value, d.cur), act: 'deal', id: d.id })),
-        ...s.tasks.filter((t) => t.contact === id && !t.done).map((t) => ({ title: t.title, sub: `Follow-up · ${day(t.due)}`, act: 'task', id: t.id }))], 'Nothing open.')}
-      <span class="label">History</span>${rows(txs.slice(0, 15).map((t) => ({ title: t.memo, sub: `${day(t.date)} · ${M.entity(s, t.entity).name}`, value: cash(Math.abs(t.lines[0].usd)), act: 'tx', id: t.id })), 'No movements yet.')}</div>`
-  };
-}
-export function dealForm(e: string, id = '', contact = ''): Form {
-  const d = s.deals.find((x) => x.id === id);
-  return {
-    title: d ? d.name : 'New opportunity', what: 'Opportunity saved',
-    values: d ? { name: d.name, contact: d.contact, value: plain(d.value), cur: d.cur, stage: d.stage, entity: d.entity } : { entity: e, contact, cur: 'USD', stage: 'Lead' },
-    fields: (v) => [{ n: 'name', label: 'What you are selling' }, ...contactFields(v, 'Contact', false), { n: 'value', label: 'Estimated value', t: 'money' }, { n: 'cur', label: 'Currency', t: 'select', o: CUR }, ...rateFields([v.cur as M.Cur], M.today()),
-      { n: 'stage', label: 'Stage', t: 'select', o: M.STAGES.map((x) => [x, x]) }, { n: 'entity', label: 'Business', t: 'select', o: entities() }],
-    submit: (v) => {
-      keepRates(v, [v.cur as M.Cur], M.today());
-      const x = { name: need(v.name, 'Enter what you are selling'), contact: need(contactOf(v, 'Lead'), 'Choose a contact'), value: cents(v.value, 'value'), cur: v.cur as M.Cur, stage: v.stage as M.Deal['stage'], entity: v.entity };
-      if (d) Object.assign(d, x, d.stage === x.stage ? {} : { since: M.today() }); else s.deals.push({ id: M.uid(), since: M.today(), ...x });
-    },
-    extra: () => (d?.stage === 'Won' ? `<div class="more"><div>${d.bill ? btn('bill', 'See the collection', d.bill) : btn('deal-bill', 'Add it to collect', d.id)}</div></div>` : '')
-  };
-}
-export function taskForm(id = '', contact = ''): Form {
-  const t = s.tasks.find((x) => x.id === id);
-  return {
-    title: t ? 'Follow-up' : 'New follow-up', what: 'Follow-up saved', values: t ? { title: t.title, due: t.due, contact: t.contact ?? '' } : { contact },
-    fields: (v) => [{ n: 'title', label: 'What to do' }, { n: 'due', label: 'When', t: 'date', v: M.addDays(M.today(), 1) }, ...contactFields(v)],
-    submit: (v) => { const x = { title: need(v.title, 'Enter what to do'), due: need(v.due, 'Choose a date'), contact: contactOf(v, 'Lead') }; if (t) Object.assign(t, x); else s.tasks.push({ id: M.uid(), ...x }); }
   };
 }
 

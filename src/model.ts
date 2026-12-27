@@ -1,3 +1,5 @@
+import type { Planner } from './planner.ts';
+
 /* The financial core: no screen code and no storage. Every total is worked out
    from the ledger. Money is held in whole cents. */
 
@@ -53,6 +55,8 @@ export type State = {
   bills: Bill[]; recurring: Recurring[]; rates: Rate[]; goals: Goal[]; reserves: Reserve[]; decisions: Decision[];
   board: any; challenges: { start: string; end: string }[]; days: Record<string, any>;
   log: { at: string; what: string }[];
+  /** Absent in workspaces saved before the Planner existed. */
+  planner?: Planner;
 };
 
 export const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-5);

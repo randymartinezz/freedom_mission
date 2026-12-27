@@ -183,3 +183,32 @@ button.hit::after, .today::after {
 .check input:checked::after { transform: translateX(20px); }
 
 .hit .l { flex: 1; }
+
+/* ---- planner: a spreadsheet that reads like an app ---- */
+.pick { display: flex; gap: 8px; min-width: 0; }
+.pick select { border-radius: 22px; min-width: 0; font-weight: 600; }
+.center { text-align: center; }
+.gridtable { padding: 4px 16px; }
+.gridtable + .card { margin-top: var(--gap); }
+.gridtable table { font-size: 15px; font-variant-numeric: tabular-nums; table-layout: fixed; }
+.gridtable th:first-child { width: 46%; min-width: 0; }
+.gridtable td, .gridtable thead th { padding: 12px 0 12px 6px; }
+.gridtable td { font-family: var(--round); font-weight: 600; }
+.gridtable tbody tr:first-child { border-top: 1px solid var(--line-strong); }
+.gridtable .sum th, .gridtable .sum td { font-weight: 700; }
+.gridtable .sum { border-top: 1px solid rgba(255, 255, 255, .28); }
+.gridtable .none { color: var(--text-4); }
+.gridtable .void { width: auto; color: var(--text-3); }
+.sheetlike th:first-child { width: 52%; }
+.sheetlike tbody th { padding: 0; }
+.sheetlike tbody .sum th, .sheetlike tbody .void { padding: 13px 0; }
+.cell { width: 100%; min-height: 58px; padding: 9px 0; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 2px; white-space: normal; overflow-wrap: anywhere; }
+.cell .t { font-size: 16px; }
+.sheetlike tbody tr:has(.cell:active) { background: rgba(255, 255, 255, .06); }
+.bring { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.row-end.after { margin: 14px 0 0; }
+@media (max-width: 350px) { .gridtable { padding: 4px 12px; } .gridtable table { font-size: 13.5px; } }
+.gridtable thead th:first-child { padding-left: 0; }
+.gridtable.four th:first-child { width: 37%; }
+.bars .bar + .row-between { margin-top: 7px; }
+.mini { flex: none; white-space: nowrap; }
