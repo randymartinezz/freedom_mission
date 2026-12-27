@@ -1,11 +1,11 @@
 /* The Daily Tracker: En pareja first, Personal apart. */
 import * as M from './model.ts';
 import * as H from './habits.ts';
-import { btn, day, esc, head, longDay, monthName, tabs, type Form } from './ui.ts';
+import { btn, day, esc, head, longDay, meter, monthName, tabs, type Form } from './ui.ts';
 import { ctx } from './ctx.ts';
 import { prefs } from './store.ts';
 
-export const hv = { day: M.today(), month: M.today().slice(0, 7), habit: '', /** The day opened on the map. */ pick: '' };
+export const hv = { day: M.today(), month: M.today().slice(0, 7), habit: '', /** The day opened on the map. */ pick: '', /** Resting habits unfolded. */ rest: false };
 export const side = () => ctx.space;
 /** Whose record a habit is. The couple's also show in private, as the same record. */
 export const owner = (id: string): 'personal' | 'shared' => (id ? (ctx.shared.habits!.some((h) => h.id === id) ? 'shared' : 'personal') : side());
@@ -32,23 +32,24 @@ const daybar = (kind: string, text: string, next: boolean) => `<div class="dayba
 /** The date under the greeting is also how one looks back. */
 export function dayNav(): string {
   const d = hv.day, t = M.today();
-  return `<div class="datenav"><span>${esc(longDay(d))}</span>${d === t ? '' : btn('day-now', 'Hoy', '', 'text')}<button type="button" class="icon" data-track="day:-1" aria-label="Día anterior">‹</button><button type="button" class="icon" data-track="day:1" aria-label="Día siguiente"${d < t ? '' : ' disabled'}>›</button></div>`;
+  return `<div class="datenav"><button type="button" class="icon" data-track="day:-1" aria-label="Día anterior">‹</button><span>${esc(longDay(d))}</span><button type="button" class="icon" data-track="day:1" aria-label="Día siguiente"${d < t ? '' : ' disabled'}>›</button>${d === t ? '' : btn('day-now', 'Hoy', '', 'text')}</div>`;
 }
+const PAIR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="En pareja"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 18.5c.4-3.200 2.600-5 5.500-5s5.100 1.800 5.500 5M15.500 5.700a3 3 0 0 1 0 5.600M17.300 14c1.900.7 3 2.300 3.200 4.500"/></svg>';
 const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.500" y="10.500" width="13" height="9" rx="2.500"/><path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500"/></svg>';
-/** Every habit of the day in one list, like the daily standard. A rest day shows a lock. */
+/** What the day asks for, one line each. What rests is folded into a single row. */
 function dayView(list: H.Habit[]): string {
   const d = hv.day, t = M.today(), can = d === t || d === M.addDays(t, -1), shared = side() === 'shared', other = H.SLOTS.find((w) => w !== ctx.me)!;
-  const here = list.filter((h) => H.due(h, d) || (d >= h.start && !h.archived)), week = Array.from({ length: 7 }, (_, i) => M.addDays(H.monday(d), i));
-  const tally = (days: string[], w: H.Slot) => { let done = 0, due = 0; for (const x of days) for (const h of list) if (H.due(h, x)) { due++; if (H.did(st(), h.id, x, w)) done++; } return { done, due }; };
-  const row = (h: H.Habit) => {
-    const due = H.due(h, d), ok = due && H.did(st(), h.id, d, ctx.me), theirs = due && H.did(st(), h.id, d, other), open = due && can;
-    const body = `<span class="std-dot ${ok ? 'done' : ''}${due ? '' : 'shut'}">${due ? '<i></i>' : LOCK}</span><span class="grow"><span class="std-name">${esc(h.name)}</span><span class="std-desc">${due ? esc(h.criteria || h.category) : d === t ? 'Hoy no toca' : 'No tocaba'}</span></span>`;
-    return `<div class="std-row habit ${ok ? 'on' : ''}${due ? '' : ' rest'}">${open ? `<button type="button" class="mk" aria-pressed="${ok}" data-do="mark" data-id="${h.id}|${d}">${body}</button>` : `<div class="mk">${body}${due ? `<span class="sr">${ok ? 'Cumplido' : 'Sin cumplir'}</span>` : ''}</div>`}
-      ${shared && due ? `<span class="with ${theirs ? 'on' : ''}">${H.WHO[other]}<small>${theirs ? '✓ Cumplido' : d < t ? 'Sin cumplir' : 'Pendiente'}</small></span>` : !shared && owner(h.id) === 'shared' ? '<span class="with"><small>En pareja</small></span>' : ''}<button type="button" class="ed" data-do="habit" data-id="${h.id}" aria-label="Editar ${esc(h.name)}">›</button></div>`;
+  const on = list.filter((h) => H.due(h, d)), idle = list.filter((h) => !H.due(h, d) && d >= h.start && !h.archived);
+  const row = (h: H.Habit, due: boolean) => {
+    const ok = due && H.did(st(), h.id, d, ctx.me), theirs = due && H.did(st(), h.id, d, other), say = theirs ? 'Cumplido' : d < t ? 'Sin cumplir' : 'Pendiente';
+    const body = `<span class="std-dot ${ok ? 'done' : ''}${due ? '' : 'shut'}">${due ? '<i></i>' : LOCK}</span><span class="std-name">${esc(h.name)}</span>`;
+    return `<div class="std-row habit ${ok ? 'on' : ''}${due ? '' : ' rest'}">${due && can ? `<button type="button" class="mk" aria-pressed="${ok}" data-do="mark" data-id="${h.id}|${d}">${body}</button>` : `<div class="mk">${body}<span class="sr">${due ? (ok ? 'Cumplido' : 'Sin cumplir') : 'Descanso'}</span></div>`}
+      ${shared && due ? `<span class="with ${theirs ? 'on' : ''}"><span class="sr">${H.WHO[other]}: ${say}</span><span aria-hidden="true">${H.WHO[other]}</span><i aria-hidden="true">${theirs ? '✓' : d < t ? '✕' : ''}</i></span>` : !shared && owner(h.id) === 'shared' ? `<span class="with pair">${PAIR}</span>` : ''}<button type="button" class="ed" data-do="habit" data-id="${h.id}" aria-label="Ver ${esc(h.name)}">›</button></div>`;
   };
-  const people = shared ? H.SLOTS : [ctx.me], count = (w: H.Slot, l: string[]) => { const x = tally(l, w); return `${x.done} / ${x.due}`; }, name = (w: H.Slot) => (shared ? H.WHO[w] : 'Hábitos');
-  return `<div class="card card-lg habits">${here.map(row).join('')}
-    <div class="std-foot">${people.map((w) => `<div class="row-between"><span class="label">${name(w)}</span><span class="kicker"><b>${count(w, [d])}</b> ${d === t ? 'hoy' : 'ese día'} · ${count(w, week)} en la semana</span></div>`).join('')}</div></div>`;
+  const done = (w: H.Slot) => on.filter((h) => H.did(st(), h.id, d, w)).length;
+  const tally = (w: H.Slot) => `<div class="prog"><span>${shared ? H.WHO[w] + ' ' : ''}<b>${done(w)} / ${on.length}</b>${shared ? '' : done(w) === 1 ? ' completada' : ' completadas'}</span>${meter(done(w) / on.length)}</div>`;
+  return `<div class="card card-lg habits">${on.length ? `<div class="progs">${(shared ? H.SLOTS : [ctx.me]).map(tally).join('')}</div>${on.map((h) => row(h, true)).join('')}` : ''}
+    ${idle.length ? `<button type="button" class="restbar" data-do="rest-fold" aria-expanded="${hv.rest}">${LOCK}<span>${idle.length} ${idle.length === 1 ? 'misión' : 'misiones'} en descanso</span><b aria-hidden="true">${hv.rest ? '⌃' : '⌄'}</b></button>${hv.rest ? idle.map((h) => row(h, false)).join('') : ''}` : ''}${on.length || idle.length ? '' : '<p class="empty">Ninguna misión este día.</p>'}</div>`;
 }
 function weekView(list: H.Habit[]): string {
   const m = H.monday(hv.day), days = L.map((_, i) => M.addDays(m, i)), rows = list.filter((h) => days.some((d) => H.due(h, d)));
@@ -93,7 +94,7 @@ export function habitForm(id = ''): Form {
   const s = ctx[owner(id)], h = s.habits!.find((x) => x.id === id), shared = owner(id) === 'shared', r = ctx.personal.reminders!.find((x) => x.id === id), last = h && h.days[Object.keys(h.days).sort().pop()!];
   return {
     title: h ? h.name : 'Nuevo hábito', what: 'Hábito guardado', values: { name: h?.name ?? '', category: h?.category ?? 'General', criteria: h?.criteria ?? '', days: (last ?? [1, 2, 3, 4, 5]).join(''), start: h?.start ?? M.today(), time: r?.time ?? '' },
-    fields: () => [{ n: 'name', label: 'Nombre' }, { n: 'category', label: 'Categoría' }, { n: 'criteria', label: 'Cuándo cuenta', opt: true }, { n: 'days', label: 'Días', t: 'days' }, ...(h && h.start <= M.today() ? [] : [{ n: 'start', label: 'Empieza el', t: 'date' } as const]),
+    fields: () => [{ n: 'name', label: 'Nombre' }, { n: 'category', label: 'Categoría' }, { n: 'criteria', label: 'Cuándo cuenta', t: 'area', opt: true }, { n: 'days', label: 'Días', t: 'days' }, ...(h && h.start <= M.today() ? [] : [{ n: 'start', label: 'Empieza el', t: 'date' } as const]),
       { n: 'time', label: 'Mi recordatorio', t: 'time', opt: true, hint: 'Solo para ti. Después agrégalo a tu calendario.' }, { n: 'x', label: `${shared ? 'Los dos pueden editarlo; cada uno marca lo suyo. ' : ''}${h ? 'Los cambios de días valen desde hoy. Lo anterior se conserva.' : ''}`, t: 'note' }],
     submit: (v) => {
       const x = { name: v.name, category: v.category, criteria: v.criteria, days: [...v.days].map(Number), start: v.start || M.today() };

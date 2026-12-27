@@ -259,7 +259,7 @@ button.tile { text-align: left; }
 .blankpic { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: rgba(255, 255, 255, .34); } .blankpic svg { width: 64px; height: 64px; }
 .blankpic .mini { color: rgba(255, 255, 255, .86); }
 .wish .no { position: absolute; left: 13px; top: 10px; font-size: 24px; font-weight: 700; letter-spacing: -.03em; color: #fff; text-shadow: 0 1px 14px rgba(0, 0, 0, .5); }
-.wish .in { display: grid; gap: 4px; width: 100%; padding: 12px 13px 14px; text-align: left; } .wish .t { font-size: 16px; font-weight: 700; letter-spacing: -.015em; line-height: 1.2; } .wish .in .meter { margin: 5px 0 3px; }
+.wish .in { display: grid; gap: 4px; width: 100%; padding: 12px 13px 14px; text-align: left; } .wish .t { font-size: 16px; font-weight: 700; letter-spacing: -.015em; line-height: 1.2; } .wish .in .bar { margin: 5px 0 3px; }
 .wishv > img { width: 100%; max-height: 320px; object-fit: cover; border-radius: 18px; }
 @media (min-width: 900px) { .wishes.lead { max-width: 760px; } .wall { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
 
@@ -270,12 +270,6 @@ button.tile { text-align: left; }
 @media (display-mode: standalone) { html, body, .app, .lock { min-height: 100vh; } }
 
 /* habits of the day, in the shape of the daily standard */
-.habits .std-row { display: flex; align-items: center; gap: 0; padding: 0; } .habits .mk { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 7px 0; text-align: left; }
-.habits .grow { min-width: 0; flex: 1; } .habits .std-name, .habits .std-desc { display: block; }
-.habits .std-dot.shut { border-color: transparent; color: var(--text-3); display: grid; place-items: center; } .habits .std-dot.shut svg { width: 20px; height: 20px; }
-.habits .rest .std-name { color: var(--text-3); }
-.habits .with { flex: none; padding-left: 10px; text-align: right; font-size: 14px; font-weight: 600; color: var(--text-2); } .habits .with small { display: block; font-size: 12px; font-weight: 400; color: var(--text-3); } .habits .with.on, .habits .with.on small { color: var(--green); }
-.habits .ed { flex: none; width: 40px; min-height: 44px; margin-right: -14px; font-size: 22px; color: var(--text-3); } .habits .std-foot .row-between + .row-between { margin-top: 9px; }
 
 /* tracker: what to do today first, the calendar right under it */
 .daybar { display: flex; align-items: center; gap: 8px; } .daybar b { flex: 1; font-size: 20px; font-weight: 700; letter-spacing: -.018em; } .daybar .icon { width: 36px; height: 36px; min-width: 36px; }
@@ -306,8 +300,6 @@ button.tile { text-align: left; }
 .app .top select, .ws select, .scopeline select { appearance: none; -webkit-appearance: none; height: 44px; width: auto; max-width: 170px; field-sizing: content; margin: 0; padding: 0 25px 0 11px; border: solid transparent; border-width: 6px 0; border-radius: 17px; background-color: rgba(255, 255, 255, .06); background-clip: padding-box; background-position: right 8px center; background-size: 11px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); -webkit-backdrop-filter: none; backdrop-filter: none; font-size: 13.5px; font-weight: 500; letter-spacing: -.005em; color: var(--text); text-overflow: ellipsis; }
 .ws { flex: none; display: inline-flex; } .scopeline { display: flex; margin: -12px 0 6px; }
 /* home: the brand first, then a quiet hello, then the work */
-.app .homehead { margin-bottom: 8px; } .hello { margin: 0 0 6px; } .hello h1 { margin: 0; font-size: clamp(18px, 5.2vw, 21px); line-height: 1.2; font-weight: 600; letter-spacing: -.018em; }
-.datenav { display: flex; align-items: center; gap: 2px; min-height: 36px; margin-right: -8px; font-size: 13px; color: var(--text-3); } .datenav > span { flex: 1; } .datenav .text { font-size: 13px; margin-right: 6px; } .datenav .icon { width: 40px; height: 40px; min-width: 40px; background: none; box-shadow: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--text-2); }
 .discipline { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 2px; } .discipline h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.018em; }
 .hero > .scopeline { margin: -6px 0 4px; }
 @media (pointer: coarse) { .ws select:focus-visible, .scopeline select:focus-visible { outline: none; } }
@@ -318,7 +310,6 @@ button.tile { text-align: left; }
 .discipline h2 { flex: 1; } .discipline { gap: 4px; } .findline { display: flex; align-items: center; gap: 4px; } .findline .find { flex: 1; min-width: 0; margin: 0; } .big-n { position: relative; } .big-n .addi { position: absolute; right: 0; bottom: 10px; }
 .plan .cap th { position: relative; } .plan .cap .addi { position: absolute; right: -6px; top: 50%; margin: 0; width: 40px; height: 40px; transform: translateY(-50%); } .plan .cap .addi svg { width: 15px; height: 15px; }
 .plan .cap > * { background-clip: padding-box; }
-.app .homehead .brand-logo { height: 44px; } .habits { padding-top: 6px !important; } .habits .std-desc { margin-top: 1px; line-height: 1.25; } .habits .std-name { line-height: 1.25; } .discipline { margin-bottom: 6px; }
 .discipline h2 { white-space: nowrap; font-size: clamp(16px, 5.1vw, 20px); }
 .welcome { justify-content: center; } .welcome .lock-brand { margin: 0; padding: 0; } .welcome .brand-logo { height: auto; width: min(300px, 74vw); } .app .welcome .lock-brand p { font-size: 13px; }
 
@@ -345,10 +336,27 @@ button.tile { text-align: left; }
 .pin { position: relative; display: block; width: 100%; min-width: 0; aspect-ratio: 3 / 4; padding: 0; overflow: hidden; border-radius: 14px; box-shadow: var(--edge); background: linear-gradient(158deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .035)); text-align: left; }
 .pin .pane { position: absolute; inset: 0; } .pin img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .pin .cap { position: absolute; inset: 0; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; padding: 9px; text-align: left; background: linear-gradient(transparent 45%, rgba(0, 0, 0, .8)); }
-.pin .t { font-size: 12.5px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .pin .s { font-size: 11px; color: rgba(255, 255, 255, .78); } .pin .meter { margin-top: 3px; }
+.pin .t { font-size: 12.5px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .pin .s { font-size: 11px; color: rgba(255, 255, 255, .78); } .pin .bar { margin-top: 3px; }
 .pin .blankpic { justify-content: flex-start; padding-top: 24%; } .pin .blankpic svg { width: 38%; height: auto; }
 .pin .blankpic .mini { position: absolute; z-index: 1; right: 6px; top: 6px; width: 26px; height: 26px; min-height: 0; padding: 0; justify-content: center; font-size: 16px; line-height: 1; } .pin .blankpic .mini::after { content: ''; position: absolute; inset: -9px; }
 .pin .bar { margin-top: 4px; } .wish.first .blankpic { gap: 10px; padding-top: 12px; } .wish.first .blankpic svg { width: 44px; height: 44px; } @media (max-width: 350px) { .wish.first .mini { padding: 0 9px; font-size: 12px; } }
 .pin .big { position: absolute; left: 9px; top: 9px; font-size: 22px; font-weight: 700; letter-spacing: -.03em; }
 .more .goal, .more .goal .divided, .more .goal .goal-body { width: 100%; }
 .more .goal .divided, .more .goal .goal-body { display: block; }
+
+/* Home: the brand, the day and the month in one look. */
+.homepage { padding-top: calc(var(--sat) + 8px); } .hello { text-align: center; } .app .homehead { display: block; margin: 0; padding: 0; min-height: 0; } .app .homehead .brand-logo { display: block; height: 62px; width: auto; margin: 0 auto -9px; }
+.hello { margin: 4px 0 2px; } .hello h1 { margin: 0; font-size: 15px; line-height: 1.25; font-weight: 400; letter-spacing: -.005em; color: var(--text-2); }
+.datenav { position: relative; display: flex; align-items: center; justify-content: center; gap: 2px; height: 28px; font-size: 12.5px; color: var(--text-3); } .datenav .icon { position: relative; width: 34px; height: 28px; min-width: 34px; min-height: 0; background: none; box-shadow: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--text-3); } .datenav .icon::after { content: ''; position: absolute; inset: -6px -5px; } .datenav .text { position: absolute; right: 2px; top: 0; height: 28px; min-height: 0; font-size: 12.5px; }
+.discipline { margin-bottom: 4px; }
+.app .habits { padding: 8px 16px 2px; } .habits .progs { display: flex; gap: 18px; padding: 2px 0 6px; } .prog { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--text-3); white-space: nowrap; } .prog b { font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; } .prog .bar { flex: 1; margin: 0; }
+.habits .std-row { display: flex; align-items: center; gap: 0; padding: 0; border-top: 1px solid var(--line); } .habits .mk { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 43px; padding: 0; text-align: left; }
+.app .habits .std-dot { width: 22px; height: 22px; } .habits .std-dot.shut { border-color: transparent; color: var(--text-3); } .habits .std-dot.shut svg { width: 17px; height: 17px; }
+.app .habits .std-name { flex: 1; min-width: 0; font-size: 15.5px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .app .habits .rest .std-name { color: var(--text-3); }
+.habits .with { flex: none; display: flex; align-items: center; gap: 6px; padding-left: 10px; font-size: 13px; color: var(--text-3); } .habits .with i { width: 13px; font-style: normal; font-size: 12px; text-align: center; } .habits .with i:empty { height: 13px; border: 1px solid var(--line-strong); border-radius: 50%; } .habits .with.on { color: var(--green); } .habits .pair svg { display: block; width: 18px; height: 18px; }
+.habits .ed { flex: none; width: 40px; min-height: 43px; margin-right: -14px; font-size: 20px; color: var(--text-3); }
+.restbar { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 43px; border-top: 1px solid var(--line); text-align: left; font-size: 14px; color: var(--text-3); } .restbar:first-child { border-top: 0; } .restbar svg { flex: none; width: 17px; height: 17px; margin: 0 2.5px; } .restbar span { flex: 1; } .restbar b { width: 26px; margin-right: -7px; text-align: center; font-weight: 400; }
+.homepage .stackv { gap: 8px; } .homepage .stackv > .section { margin-top: 18px; } .homepage .maphead { margin-top: 6px; flex-wrap: nowrap; } .homepage .maphead .subs button { min-height: 30px; padding: 5px 10px; font-size: 12.5px; }
+.app #missionmap { padding: 10px 16px 14px; } #missionmap .daybar b { font-size: 15px; font-weight: 600; } #missionmap .daybar .icon { position: relative; width: 28px; height: 28px; min-width: 28px; min-height: 0; } #missionmap .daybar .icon::after { content: ''; position: absolute; inset: -8px -4px; } #missionmap .mg-grid { margin-top: 9px; gap: 6px; } #missionmap .mg-legend { margin-top: 11px; gap: 4px 12px; font-size: 11px; } #missionmap .mm-sum { margin-top: 12px; padding-top: 11px; }
+@media (max-width: 350px) { .app .homehead .brand-logo { height: 54px; } .homepage .maphead .subs { gap: 3px; } .homepage .maphead .subs button { padding: 5px 7px; font-size: 11.5px; } .homepage .maphead h2 { font-size: 14.5px; } .homepage .maphead { gap: 5px; } }
+@media (min-width: 900px) { .homehead, .hello, .discipline { max-width: 760px; } }

@@ -71,7 +71,7 @@ function history() {
 /** Discipline and execution. Money appears only when something needs attention. */
 export function home(): string {
   const warn = alerts();
-  return `<div class="scroll"><header class="top homehead"><div class="brand-title has-logo">${V.brandMark()}</div></header><div class="hello"><h1>${esc(greeting())}</h1>${HS.dayNav()}</div><div class="discipline"><h2>Misiones del día</h2>${workspace()}${plus('new-habit', 'Agregar hábito')}</div>${HS.tracker()}${warn.length ? head('Requiere atención') + `<ul class="alerts">${warn.slice(0, 3).map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}</div>`;
+  return `<div class="scroll homepage"><header class="top homehead"><div class="brand-title has-logo">${V.brandMark()}</div></header><div class="hello"><h1>${esc(greeting())}</h1>${HS.dayNav()}</div><div class="discipline"><h2>Misiones del día</h2>${workspace()}${plus('new-habit', 'Agregar hábito')}</div>${HS.tracker()}${warn.length ? head('Requiere atención') + `<ul class="alerts">${warn.slice(0, 3).map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}</div>`;
 }
 
 /* ---------------------------------------------------------------- dinero */
