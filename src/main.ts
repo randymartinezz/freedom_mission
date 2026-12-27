@@ -16,6 +16,7 @@ import * as W from './wishes.ts';
 import * as RS from './review-screen.ts';
 import * as S from './screens.ts';
 import * as pin from './pin.ts';
+import * as face from './face.ts';
 import { morph } from './morph.ts';
 import { greeting } from './workspace.ts';
 import * as store from './store.ts';
@@ -30,7 +31,9 @@ const ALL_TABS: [string, string][] = [['home', 'Inicio'], ['money', 'Dinero'], [
 const TABS = () => ALL_TABS.filter(([t]) => t !== 'wealth' || rich());
 const PIN_LENGTH = 4;
 let lost = false;
-let gate: 'start' | 'firstpin' | 'newpin' | 'pin' | 'open' | 'broken' | 'account' = 'start';
+let gate: 'start' | 'firstpin' | 'newpin' | 'pin' | 'face' | 'open' | 'broken' | 'account' = 'start';
+/** Whether the lock shows the face or the keypad, and how many times the face failed. */
+let pad = true, misses = 0, turn = 0;
 let first = '', digits = '', note = '', busy = false;
 const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -124,12 +127,31 @@ function pinPad(title: string, foot: string) {
   return `<div class="lock">${brand(title)}<div style="width:100%"><div class="dots ${note ? 'err shake' : ''}">${Array.from({ length: PIN_LENGTH }, (_, i) => `<i class="${i < digits.length ? 'on' : ''}"></i>`).join('')}</div>
     <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}<span></span>${key(0)}${key('del')}</div><div class="lock-foot">${message() || foot}</div></div></div>`;
 }
+const FACE = '<svg class="faceic" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 15v-4a6 6 0 0 1 6-6h4M33 5h4a6 6 0 0 1 6 6v4M43 33v4a6 6 0 0 1-6 6h-4M15 43h-4a6 6 0 0 1-6-6v-4"/><circle cx="24" cy="19" r="6"/><path d="M13.500 35c1.200-5 5.200-7.500 10.500-7.500S33.300 30 34.500 35"/></svg>';
+const facePage = (title: string, body: string) => `<div class="lock facelock">${brand(title)}${FACE}<div class="gate">${body}</div></div>`;
+/** The lock appears: the face first when there is one, the code otherwise. */
+function knock(ask = true) { misses = 0; pad = !face.on(); go('pin'); if (!pad && ask) void look(false); }
+async function look(tapped: boolean) {
+  const from = Date.now(), mine = ++turn;
+  let ok = false;
+  try { ok = await face.recognise(); } catch { ok = false; }
+  if (mine !== turn || gate !== 'pin' || pad) return;
+  if (ok) { pin.pass(); return go('open'); }
+  // without a touch, the phone may refuse to even ask: that is not a miss
+  if (!tapped && Date.now() - from < 600) return;
+  if (++misses >= face.MAX) { pad = true; return go('pin', 'No te reconocimos. Escribe tu código.'); }
+  go('pin', 'No te reconocimos. Prueba otra vez.');
+}
+/** After the code: offered once, on a device that can. */
+const inside = () => go(face.able && !face.on() && !face.asked() ? 'face' : 'open');
 function gateView(): string {
   if (gate === 'account') return A.view();
   if (gate === 'newpin') return pinPad(first ? 'Repite tu código' : 'Elige tu código nuevo', C.on && !pin.hasPin() ? '' : btn('open', C.on ? 'Cancelar' : 'Ahora no', '', 'link'));
   if (gate === 'firstpin') return pinPad(`Hola, ${C.me?.name ?? ''}. Escribe tu código inicial`, '');
   if (gate === 'pin' && lost) return `<div class="lock">${brand('Olvidé mi código')}<div class="gate"><p class="muted">Entra otra vez con tu correo y tu contraseña. Después usa el código inicial y elige uno nuevo. Tus datos no se borran.</p>${btn('lost-yes', 'Entrar con mi contraseña', '', 'go')}${btn('lost-no', 'Volver', '', 'link')}</div></div>`;
-  if (gate === 'pin') return pinPad('Escribe tu código', C.on ? btn('lost', 'Olvidé mi código', '', 'link') : '');
+  if (gate === 'pin' && !pad) return facePage('Hola de nuevo', `${btn('face-go', `Abrir con ${face.name()}`, '', 'go')}${message()}${btn('face-code', 'Usar mi código', '', 'link')}`);
+  if (gate === 'face') return facePage(`Abre con ${face.name()}`, `<p class="muted">Así no escribes tu código cada vez. Si no te reconoce, siempre podrás usarlo. Tu teléfono hace el reconocimiento; la app nunca recibe datos de tu cara.</p>${btn('face-on', `Activar ${face.name()}`, '', 'go')}${message()}${btn('face-no', 'Ahora no', '', 'link')}`);
+  if (gate === 'pin') return pinPad('Escribe tu código', `${face.on() ? btn('face-back', `Usar ${face.name()}`, '', 'link') : ''}${C.on ? btn('lost', 'Olvidé mi código', '', 'link') : ''}`);
   if (gate === 'broken') return `<div class="lock">${brand('Construye tu vida.')}<div class="gate"><p class="muted">No se pudieron leer tus datos guardados. No se han borrado.</p>${btn('raw', 'Descargarlos como están', '', 'go')}${btn('restore', 'Restaurar una copia', '', 'go alt')}${message()}</div></div>`;
   const old = Object.keys(store.oldDays()).length;
   return `<div class="lock">${brand('Construye tu vida.')}<div class="gate"><p class="muted">${old ? `Tu registro diario sigue en este dispositivo: ${old} ${old === 1 ? 'día' : 'días'}. Se une a tus datos cuando elijas tu archivo.` : 'Empieza con tu archivo de datos o mira la app con registros inventados.'}</p>${btn('example', 'Ver el ejemplo', '', 'go')}${btn('own', 'Usar mi archivo de datos', '', 'go alt')}${btn('restore', 'Restaurar una copia', '', 'link')}${message()}</div></div>`;
@@ -265,7 +287,10 @@ const actions: Record<string, (id: string) => unknown> = {
   example: () => begin(example(), false),
   own: () => pick((data) => { const from = data?.challenge?.start, next = M.fromBoard(data, from && from <= M.today() ? from : M.today()); next.days = { ...store.oldDays(), ...next.days }; begin({ personal: next, shared: M.blank('shared') }, true); }),
   lost: () => { lost = true; render(); }, 'lost-no': () => go('pin'), 'lost-yes': () => leave(),
-  pin: () => go('newpin'), lock: () => { pin.lock(); go('pin'); },
+  pin: () => go('newpin'), lock: () => { pin.lock(); knock(false); },
+  'face-go': () => look(true), 'face-code': () => { face.stop(); pad = true; go('pin'); }, 'face-back': () => { misses = 0; pad = false; go('pin'); return look(true); }, 'face-no': () => { face.answered(); go('open'); },
+  'face-on': async () => { let ok = false; try { ok = await face.enable(C.me?.name ?? 'Freedom Mission'); } catch { ok = false; } if (gate !== 'face') return; if (!ok) return go('face', 'No se activó. Prueba otra vez.'); face.answered(); go('open'); toast(`${face.name()} activado`); },
+  face: () => { if (face.on()) { face.off(); redraw(); toast(`${face.name()} desactivado`); } else go('face'); },
   restart: () => open(() => sure(now().example ? '¿Salir del ejemplo?' : '¿Borrar este dispositivo?', now().example ? 'Se quitan los registros inventados.' : 'Se borra todo lo guardado aquí. Sin una copia no se puede recuperar.', now().example ? 'Salir' : 'Borrar', () => { throw { wipe: true }; }))
 };
 function show(tab: string) {
@@ -286,11 +311,11 @@ async function press(key: string) {
       if (C.on && typed === pin.FIRST) { first = ''; return go('newpin', 'Elige uno distinto al inicial'); }
       if (!first) { first = typed; return go('newpin'); }
       if (first !== typed) { first = ''; return go('newpin', 'No coinciden'); }
-      await pin.setPin(typed); if (C.on) pin.claim(C.me!.slot); go('open');
+      await pin.setPin(typed); if (C.on) pin.claim(C.me!.slot); inside();
     } else {
       const wait = pin.waitLeft();
       if (wait) return go('pin', `Demasiados intentos. Espera ${wait} segundos.`);
-      if (await pin.tryPin(typed)) go('open'); else go('pin', 'Código incorrecto');
+      if (await pin.tryPin(typed)) inside(); else go('pin', 'Código incorrecto');
     }
   } catch { if (gate === 'pin') go('pin', 'No se pudo comprobar. Recarga la página.'); else { go('open'); toast('Este navegador no puede guardar un código'); } } finally { busy = false; }
 }
@@ -361,7 +386,7 @@ document.addEventListener('keydown', (e) => {
     const f = [...document.querySelectorAll<HTMLElement>('.sheet button, .sheet input, .sheet select, .sheet textarea, .sheet a')], a = f[0], z = f[f.length - 1];
     if (e.shiftKey ? document.activeElement === a : document.activeElement === z) { e.preventDefault(); (e.shiftKey ? z : a).focus(); }
   }
-  if (gate !== 'pin' && gate !== 'newpin' && gate !== 'firstpin') return;
+  if ((gate !== 'pin' || !pad) && gate !== 'newpin' && gate !== 'firstpin') return;
   if (/^[0-9]$/.test(e.key)) void press(e.key); else if (e.key === 'Backspace') void press('del');
 });
 
@@ -376,7 +401,7 @@ function newDay() { if (shown === M.today() || ui.form || gate !== 'open') retur
 document.addEventListener('visibilitychange', () => {
   if (gate !== 'open') return;
   if (document.hidden) { away = Date.now(); return; }
-  if (pin.hasPin() && Date.now() - away > 60000) { shut(); return void actions.lock(''); }
+  if (pin.hasPin() && Date.now() - away > 60000) { shut(); pin.lock(); return knock(); }
   newDay(); greet(); void pull();
 });
 setInterval(() => { if (!document.hidden) { newDay(); greet(); void pull(); } }, 60000);
@@ -394,6 +419,7 @@ for (const k of ['gesturestart', 'gesturechange']) document.addEventListener(k, 
 window.addEventListener('online', () => void flush());
 window.addEventListener('beforeunload', (e) => { if (waiting.size) e.preventDefault(); });
 
+const checked = face.check();
 if (C.on) {
   gate = 'account';
   void A.start({ brand, draw: () => { if (gate === 'account') render(); }, enter: () => {
@@ -403,7 +429,7 @@ if (C.on) {
     if (pin.owner() !== C.me!.slot) pin.forgetPin();
     gate = !pin.hasPin() ? 'firstpin' : pin.isOpen() ? 'open' : 'pin'; digits = ''; first = ''; lost = false; note = '';
     void navigator.storage?.persist?.();
-    render();
+    if (gate === 'pin') knock(); else render();
   } }).catch(() => { document.querySelector('.lock')?.insertAdjacentHTML('beforeend', '<p class="err-msg">No se pudo cargar. Recarga la página.</p>'); });
 } else {
   if (!TABS().some(([t]) => t === prefs.tab) && prefs.tab !== 'settings') prefs.tab = 'home';
@@ -412,4 +438,5 @@ if (C.on) {
     if (saved) { adopt({ personal: saved, shared: store.load('shared') ?? M.blank('shared') }); gate = pin.hasPin() && !pin.isOpen() ? 'pin' : 'open'; }
   } catch { gate = 'broken'; }
   render();
+  if (gate === 'pin') void checked.then(() => { if (gate === 'pin' && !digits) knock(); });
 }

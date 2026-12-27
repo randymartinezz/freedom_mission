@@ -362,3 +362,5 @@ button.tile { text-align: left; }
 @media (min-width: 900px) { .homehead, .hello, .discipline { max-width: 760px; } }
 .away > * { white-space: nowrap; } #missionmap .daybar b { white-space: nowrap; }
 @media (max-width: 350px) { .away { font-size: 12.5px; } .away .text { font-size: 12px; } #missionmap .daybar b { font-size: 13.5px; } #missionmap .daybar { gap: 5px; } }
+/* Opening with the face. */
+.faceic { width: 84px; height: 84px; color: rgba(255, 255, 255, .88); } .facelock .gate { max-width: 340px; } .facelock .gate p.muted { font-size: 15px; line-height: 1.45; margin-bottom: 6px; } .lock-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; }
