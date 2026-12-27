@@ -30,7 +30,9 @@ const must = <T extends { data: any; error: any }>(r: T): NonNullable<T["data"]>
 
 export const signIn = async (email: string, password: string) => { must(await sb.auth.signInWithPassword({ email, password })); };
 export async function where(): Promise<'out' | { factor: string } | 'in'> {
-  const { data } = await sb.auth.getSession();
+  const { data, error } = await sb.auth.getSession();
+  // without a connection the session is still good: say so instead of asking for the password
+  if (error && (error.name === 'AuthRetryableFetchError' || /fetch|network|load failed/i.test(error.message))) throw new Error('No hay conexión. Tu sesión sigue abierta.');
   if (!data.session) return 'out';
   const level = must(await sb.auth.mfa.getAuthenticatorAssuranceLevel());
   if (level.nextLevel === 'aal2' && level.currentLevel !== 'aal2') return { factor: must(await sb.auth.mfa.listFactors()).totp[0].id };

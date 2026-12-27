@@ -27,7 +27,8 @@ const app = document.getElementById('app')!, { prefs } = store, SPACES: Space[] 
 const ALL_TABS: [string, string][] = [['home', 'Inicio'], ['money', 'Dinero'], ['planner', 'Planificador'], ['wealth', 'Patrimonio'], ['vision', 'Visión']];
 const TABS = () => ALL_TABS.filter(([t]) => t !== 'wealth' || rich());
 const PIN_LENGTH = 4;
-let gate: 'start' | 'newpin' | 'pin' | 'open' | 'broken' | 'account' = 'start';
+let lost = false;
+let gate: 'start' | 'firstpin' | 'newpin' | 'pin' | 'open' | 'broken' | 'account' = 'start';
 let first = '', digits = '', note = '', busy = false;
 const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -123,8 +124,10 @@ function pinPad(title: string, foot: string) {
 }
 function gateView(): string {
   if (gate === 'account') return A.view();
-  if (gate === 'newpin') return pinPad(first ? 'Repite el PIN' : 'Elige un PIN', btn('open', 'Ahora no', '', 'link'));
-  if (gate === 'pin') return pinPad('Construye tu vida.', '');
+  if (gate === 'newpin') return pinPad(first ? 'Repite tu código' : 'Elige tu código nuevo', C.on && !pin.hasPin() ? '' : btn('open', C.on ? 'Cancelar' : 'Ahora no', '', 'link'));
+  if (gate === 'firstpin') return pinPad(`Hola, ${C.me?.name ?? ''}. Escribe tu código inicial`, '');
+  if (gate === 'pin' && lost) return `<div class="lock">${brand('Olvidé mi código')}<div class="gate"><p class="muted">Entra otra vez con tu correo y tu contraseña. Después usa el código inicial y elige uno nuevo. Tus datos no se borran.</p>${btn('lost-yes', 'Entrar con mi contraseña', '', 'go')}${btn('lost-no', 'Volver', '', 'link')}</div></div>`;
+  if (gate === 'pin') return pinPad('Escribe tu código', C.on ? btn('lost', 'Olvidé mi código', '', 'link') : '');
   if (gate === 'broken') return `<div class="lock">${brand('Construye tu vida.')}<div class="gate"><p class="muted">No se pudieron leer tus datos guardados. No se han borrado.</p>${btn('raw', 'Descargarlos como están', '', 'go')}${btn('restore', 'Restaurar una copia', '', 'go alt')}${message()}</div></div>`;
   const old = Object.keys(store.oldDays()).length;
   return `<div class="lock">${brand('Construye tu vida.')}<div class="gate"><p class="muted">${old ? `Tu registro diario sigue en este dispositivo: ${old} ${old === 1 ? 'día' : 'días'}. Se une a tus datos cuando elijas tu archivo.` : 'Empieza con tu archivo de datos o mira la app con registros inventados.'}</p>${btn('example', 'Ver el ejemplo', '', 'go')}${btn('own', 'Usar mi archivo de datos', '', 'go alt')}${btn('restore', 'Restaurar una copia', '', 'link')}${message()}</div></div>`;
@@ -207,7 +210,7 @@ function begin(x: { personal: M.State; shared: M.State }, askPin: boolean) {
   Object.assign(ctx, { space: 'personal', me: 'randy' }); prefs.tab = 'home'; adopt(x); store.savePrefs(); keep();
   go(askPin && !pin.hasPin() ? 'newpin' : 'open');
 }
-function go(to: typeof gate, why = '') { gate = to; note = why; digits = ''; if (to !== 'newpin') first = ''; render(); }
+function go(to: typeof gate, why = '') { gate = to; lost = false; note = why; digits = ''; if (to !== 'newpin') first = ''; render(); }
 const sure = (title: string, about: string, button: string, act: () => void): Form => ({ title, button, values: {}, fields: () => [{ n: 'x', label: about, t: 'note' }], submit: () => { act(); }, what: '' });
 
 /* ---------------------------------------------------------------- actions */
@@ -255,6 +258,7 @@ const actions: Record<string, (id: string) => unknown> = {
   restore: () => pick((data) => { const next = P.ready(M.check(data)); if (gate !== 'open') { if (M.main(next).kind !== 'personal') throw new Error('Esa copia es del espacio en pareja'); return begin({ personal: next, shared: M.blank('shared') }, true); } if (M.main(next).kind !== M.main(now()).kind) throw new Error('Esa copia es del otro espacio'); open(() => sure('¿Restaurar esta copia?', `Tiene ${next.txs.length} movimientos y reemplaza todo este espacio.`, 'Reemplazar', () => { throw { next }; })); }),
   example: () => begin(example(), false),
   own: () => pick((data) => { const from = data?.challenge?.start, next = M.fromBoard(data, from && from <= M.today() ? from : M.today()); next.days = { ...store.oldDays(), ...next.days }; begin({ personal: next, shared: M.blank('shared') }, true); }),
+  lost: () => { lost = true; render(); }, 'lost-no': () => go('pin'), 'lost-yes': () => leave(),
   pin: () => go('newpin'), lock: () => { pin.lock(); go('pin'); },
   restart: () => open(() => sure(now().example ? '¿Salir del ejemplo?' : '¿Borrar este dispositivo?', now().example ? 'Se quitan los registros inventados.' : 'Se borra todo lo guardado aquí. Sin una copia no se puede recuperar.', now().example ? 'Salir' : 'Borrar', () => { throw { wipe: true }; }))
 };
@@ -271,16 +275,18 @@ async function press(key: string) {
   const typed = digits;
   busy = true;
   try {
+    if (gate === 'firstpin') return typed === pin.FIRST ? go('newpin') : go('firstpin', 'Ese no es el código inicial');
     if (gate === 'newpin') {
+      if (C.on && typed === pin.FIRST) { first = ''; return go('newpin', 'Elige uno distinto al inicial'); }
       if (!first) { first = typed; return go('newpin'); }
       if (first !== typed) { first = ''; return go('newpin', 'No coinciden'); }
-      await pin.setPin(typed); go('open');
+      await pin.setPin(typed); if (C.on) pin.claim(C.me!.slot); go('open');
     } else {
       const wait = pin.waitLeft();
       if (wait) return go('pin', `Demasiados intentos. Espera ${wait} segundos.`);
-      if (await pin.tryPin(typed)) go('open'); else go('pin', 'PIN incorrecto');
+      if (await pin.tryPin(typed)) go('open'); else go('pin', 'Código incorrecto');
     }
-  } catch { go('open'); toast('Este navegador no puede guardar un PIN'); } finally { busy = false; }
+  } catch { if (gate === 'pin') go('pin', 'No se pudo comprobar. Recarga la página.'); else { go('open'); toast('Este navegador no puede guardar un código'); } } finally { busy = false; }
 }
 
 /* ---------------------------------------------------------------- events */
@@ -350,7 +356,7 @@ document.addEventListener('keydown', (e) => {
     const f = [...document.querySelectorAll<HTMLElement>('.sheet button, .sheet input, .sheet select, .sheet textarea, .sheet a')], a = f[0], z = f[f.length - 1];
     if (e.shiftKey ? document.activeElement === a : document.activeElement === z) { e.preventDefault(); (e.shiftKey ? z : a).focus(); }
   }
-  if (gate !== 'pin' && gate !== 'newpin') return;
+  if (gate !== 'pin' && gate !== 'newpin' && gate !== 'firstpin') return;
   if (/^[0-9]$/.test(e.key)) void press(e.key); else if (e.key === 'Backspace') void press('del');
 });
 
@@ -363,7 +369,7 @@ function newDay() { if (shown === M.today() || ui.form || gate !== 'open') retur
 document.addEventListener('visibilitychange', () => {
   if (gate !== 'open') return;
   if (document.hidden) { away = Date.now(); return; }
-  if (pin.hasPin() && Date.now() - away > 5 * 60000) { shut(); return void actions.lock(''); }
+  if (pin.hasPin() && Date.now() - away > 60000) { shut(); return void actions.lock(''); }
   newDay(); void pull();
 });
 setInterval(() => { if (!document.hidden) { newDay(); void pull(); } }, 60000);
@@ -381,7 +387,10 @@ if (C.on) {
   void A.start({ brand, draw: () => { if (gate === 'account') render(); }, enter: () => {
     ctx.me = C.me!.slot; ctx.space = 'personal'; prefs.tab = 'home'; gate = 'open';
     adopt({ personal: structuredClone(C.stateOf('personal')!), shared: structuredClone(C.stateOf('shared')!) }); prefs.scope = M.main(ctx.personal).id; refresh();
-    if (pin.hasPin() && !pin.isOpen()) gate = 'pin';
+    // the session stays open; what is asked every time is this person's code
+    if (pin.owner() !== C.me!.slot) pin.forgetPin();
+    gate = !pin.hasPin() ? 'firstpin' : pin.isOpen() ? 'open' : 'pin'; digits = ''; first = ''; lost = false; note = '';
+    void navigator.storage?.persist?.();
     render();
   } }).catch(() => { document.querySelector('.lock')?.insertAdjacentHTML('beforeend', '<p class="err-msg">No se pudo cargar. Recarga la página.</p>'); });
 } else {

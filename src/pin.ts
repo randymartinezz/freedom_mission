@@ -4,7 +4,10 @@ const KEY = 'fm.pin';
 const TRIES = 'fm.pin.tries';
 const UNTIL = 'fm.pin.until';
 const OPEN = 'fm.open';
+const OF = 'fm.pin.of';
 const MAX_TRIES = 5;
+/** Everyone starts with this code, and the first thing it opens is the choice of their own. */
+export const FIRST = '0000';
 
 const hex = (b: ArrayBuffer | Uint8Array) =>
   [...new Uint8Array(b as ArrayBuffer)].map((x) => x.toString(16).padStart(2, '0')).join('');
@@ -20,6 +23,9 @@ const drop = (st: () => Storage, k: string) => { try { st().removeItem(k); } cat
 const local = () => localStorage, session = () => sessionStorage;
 export const hasPin = () => get(local, KEY) !== null;
 export const isOpen = () => get(session, OPEN) === '1';
+/** Whose code this is: another account on the same device starts over. */
+export const owner = () => get(local, OF);
+export const claim = (who: string) => { try { localStorage.setItem(OF, who); } catch { /* asks again next time */ } };
 export const lock = () => drop(session, OPEN);
 /** Seconds left after too many misses. */
 export const waitLeft = () => Math.max(0, Math.ceil((Number(get(local, UNTIL) ?? 0) - Date.now()) / 1000));
@@ -45,6 +51,6 @@ export async function tryPin(pin: string): Promise<boolean> {
 }
 
 export function forgetPin() {
-  for (const k of [KEY, TRIES, UNTIL]) drop(local, k);
+  for (const k of [KEY, TRIES, UNTIL, OF]) drop(local, k);
   lock();
 }
