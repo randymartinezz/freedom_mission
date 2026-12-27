@@ -58,6 +58,9 @@ async function ready() {
     try { await C.save('shared', M.blank('shared')); } catch { /* the other person started it at the same moment */ }
     await C.open();
   }
+  // days marked in the first version of the app, on this phone, join the ones already saved
+  const mine = C.stateOf('personal')!, old = C.me!.slot === 'randy' ? store.oldDays() : {};
+  if (Object.keys(old).some((d) => !mine.days[d])) await C.save('personal', { ...structuredClone(mine), days: { ...old, ...mine.days } });
   if (C.asked && !answered) {
     const r = await C.request(C.asked);
     if ('go' in r) return void location.assign(r.go);
