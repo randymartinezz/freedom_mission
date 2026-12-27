@@ -138,7 +138,12 @@ const ICONS: Record<string, string> = {
   vision: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.8"/>'
 };
 const nav = () => `<nav class="nav" aria-label="Principal">${TABS().map(([t, n]) => `<button type="button" class="${prefs.tab === t ? 'on' : ''}" data-tab="${t}"${prefs.tab === t ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">${ICONS[t]}</svg><span>${n}</span></button>`).join('')}</nav><button type="button" class="plus" data-do="quick" aria-label="Agregar movimiento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg></button>`;
-const spaces = () => (S.onHabits() || prefs.tab === 'wealth' ? '' : `<div class="space"><div class="switch n2" role="group" aria-label="Espacio">${([['personal', 'Personal'], ['shared', 'En pareja']] as const).map(([k, n]) => `<button type="button" class="${ctx.space === k ? 'on' : ''}" aria-pressed="${ctx.space === k}" data-do="space" data-id="${k}">${n}</button>`).join('')}</div></div>`);
+const spaces = () => {
+  if (prefs.tab === 'wealth') return '';
+  // the tracker opens on the couple's side, with the same buttons as everywhere else
+  const habits = S.onHabits(), at = habits ? HS.side() : ctx.space;
+  return `<div class="space"><div class="switch n2" role="group" aria-label="Espacio">${([['personal', 'Personal'], ['shared', 'En pareja']] as const).map(([k, n]) => `<button type="button" class="${at === k ? 'on' : ''}" aria-pressed="${at === k}" ${habits ? `data-sub="track:${k}"` : `data-do="space" data-id="${k}"`}>${n}</button>`).join('')}</div></div>`;
+};
 function screen(): string {
   const t = prefs.tab;
   return t === 'money' ? S.moneyScreen() : t === 'planner' ? PS.planner(S.top('Planificador', false)) : t === 'wealth' ? S.wealth() : t === 'vision' ? S.vision() : t === 'settings' ? S.settings(pin.hasPin(), C.on ? C.me : null) : S.home();
@@ -299,10 +304,10 @@ document.addEventListener('click', (e) => {
   if (d.std) { V.cycleStandard(d.std); return V.refreshStandard(); }
   if (d.save) { V.toggleSaved(); return V.refreshStandard(); }
   if (d.tab) return show(d.tab);
-  if (d.go) { const [t, x] = d.go.split(':'); prefs.sub[t] = x; if (d.trackGo) { prefs.sub.track = d.trackGo; prefs.sub.span = 'day'; HS.hv.day = M.today(); } return show(t); }
+  if (d.go) { const [t, x] = d.go.split(':'); prefs.sub[t] = x; if (d.trackGo) { prefs.sub.track = d.trackGo; HS.hv.day = M.today(); } return show(t); }
   if (d.sub) {
     const [t, x] = d.sub.split(':'), at = document.querySelector('.subs')?.scrollLeft ?? 0;
-    prefs.sub[t] = x; S.view.find = ''; if (t === 'track') HS.hv.habit = ''; store.savePrefs(); redraw();
+    prefs.sub[t] = x; S.view.find = ''; if (t === 'track') { HS.hv.habit = ''; HS.hv.day = M.today(); } store.savePrefs(); redraw();
     const bar = document.querySelector('.subs');
     if (bar) { bar.scrollLeft = at; bar.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     return;
@@ -310,7 +315,7 @@ document.addEventListener('click', (e) => {
   if (d.plan) { PS.pv.month = M.addMonths(PS.pv.month, Number(d.plan)); return redraw(); }
   if (d.review) { RS.rv.month = M.addMonths(RS.rv.month, Number(d.review)); return redraw(); }
   if (d.track) { const [k, n] = d.track.split(':'); if (k === 'month') HS.hv.month = M.addMonths(HS.hv.month, Number(n)); else { const x = M.addDays(HS.hv.day, Number(n) * (k === 'week' ? 7 : 1)); HS.hv.day = x > M.today() ? M.today() : x; } return redraw(); }
-  if (d.dayOpen) { HS.hv.day = d.dayOpen; prefs.sub.span = 'day'; return redraw(); }
+  if (d.dayOpen) { HS.hv.day = d.dayOpen; redraw(); document.querySelector('.daybar')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
   if (d.month) { S.view.month = M.addMonths(S.view.month, Number(d.month)); return redraw(); }
   if (d.seg) { ui.v[d.seg] = d.v!; ui.error = ''; return drawSheet(`[data-seg="${d.seg}"][data-v="${d.v}"]`); }
   if (d.day) { const v = ui.v[d.day] ?? ''; ui.v[d.day] = v.includes(d.v!) ? v.replace(d.v!, '') : v + d.v; return drawSheet(`[data-day="${d.day}"][data-v="${d.v}"]`); }

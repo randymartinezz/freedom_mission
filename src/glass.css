@@ -133,15 +133,15 @@ button, .mini { transition: transform .18s var(--ease), background-color .18s; }
 .app .std-dot { width: 26px; height: 26px; }
 .app .std-done { font-size: 16px; font-weight: 600; }
 .app .goal .goal-over .kicker { color: rgba(255, 255, 255, .84); }
-.today { min-height: 76px; }
+.card.today { min-height: 76px; }
 
 /* rows that open something carry the system chevron */
-button.hit::after, .today::after {
+button.hit::after, .card.today::after {
   content: ''; flex: none; width: 8px; height: 8px; margin-left: -4px; opacity: .45;
   border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg);
 }
 .board button.hit::after { display: none; }
-.today > span:last-child { display: none; }
+.card.today > span:last-child { display: none; }
 .list { padding: 0 16px; }
 
 /* ---- forms: one grouped list, label on the left, value on the right ---- */
@@ -233,14 +233,6 @@ button.hit::after, .today::after {
 .streak .num-lg { font-size: 46px; color: #fff; }
 .streak > span:last-child { display: grid; gap: 3px; }
 button.tile { text-align: left; }
-.hb { padding: 4px 0 14px; } .hb + .hb { border-top: 1px solid var(--line); }
-.two { display: flex; gap: 8px; }
-.ck { flex: 1; display: flex; align-items: center; gap: 11px; min-height: 54px; padding: 8px 12px; text-align: left; border-radius: 18px; background: rgba(255, 255, 255, .1); box-shadow: var(--edge); font-weight: 600; font-size: 15px; }
-.ck small { display: block; font-weight: 400; font-size: 12.5px; color: var(--text-3); }
-.ck i { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--text-3); font-style: normal; font-size: 15px; }
-.ck.on { background: rgba(48, 209, 88, .2); } .ck.on i { background: var(--green); border-color: var(--green); color: #05230d; }
-.ck.see { background: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
-.ck.see.on { background: rgba(48, 209, 88, .1); }
 .hc { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 3px; border-radius: 9px; font: 600 12px/1 var(--round); font-style: normal; background: rgba(255, 255, 255, .1); color: var(--text-2); }
 .hc.both { background: var(--green); color: #05230d; } .hc.randy { background: #ffb340; color: #2b1a00; } .hc.sol { background: #6cb8ff; color: #04203a; }
 .hc.none { background: rgba(255, 90, 75, .28); color: #ffc2ba; } .hc.pending { background: none; box-shadow: inset 0 0 0 1.5px var(--text-3); } .hc.rest { background: none; color: var(--text-4); }
@@ -294,3 +286,15 @@ button.tile { text-align: left; }
 @media (max-width: 899px) { input, select, textarea { font-size: max(16px, 1em); } }
 /* installed on iPhone, the dynamic height stops short of the bottom edge */
 @media (display-mode: standalone) { html, body, .app, .lock { min-height: 100vh; } }
+
+/* habits of the day, in the shape of the daily standard */
+.habits .std-row { display: flex; align-items: center; gap: 0; padding: 0; } .habits .mk { flex: 1; min-width: 0; display: flex; align-items: center; gap: 16px; padding: 15px 0; text-align: left; }
+.habits .std-row:first-child .mk { padding-top: 2px; } .habits .grow { min-width: 0; flex: 1; } .habits .std-name, .habits .std-desc { display: block; }
+.habits .std-dot.shut { border-color: transparent; color: var(--text-3); display: grid; place-items: center; } .habits .std-dot.shut svg { width: 20px; height: 20px; }
+.habits .rest .std-name { color: var(--text-3); }
+.habits .with { flex: none; padding-left: 10px; text-align: right; font-size: 14px; font-weight: 600; color: var(--text-2); } .habits .with small { display: block; font-size: 12px; font-weight: 400; color: var(--text-3); } .habits .with.on, .habits .with.on small { color: var(--green); }
+.habits .ed { flex: none; width: 40px; min-height: 44px; margin-right: -14px; font-size: 22px; color: var(--text-3); } .habits .std-foot .row-between + .row-between { margin-top: 9px; }
+
+/* tracker: what to do today first, the calendar right under it */
+.daybar { display: flex; align-items: center; gap: 8px; } .daybar b { flex: 1; font-size: 20px; font-weight: 700; letter-spacing: -.018em; } .daybar .icon { width: 36px; height: 36px; min-width: 36px; }
+.streakline { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--text-2); } .streakline b { color: var(--text); }

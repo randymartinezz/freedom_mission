@@ -59,8 +59,8 @@ select {
 .link { color: var(--text-2); font-size: 14px; min-height: 44px; padding: 0 6px; }
 .go { width: 100%; min-height: 50px; border-radius: 14px; background: var(--text); color: #000; font-weight: 600; font-size: 15px; }
 .go.alt { background: none; color: var(--text); border: 1px solid var(--line-strong); }
-.today { width: 100%; display: flex; align-items: center; justify-content: space-between; text-align: left; }
-.today > span { display: flex; flex-direction: column; gap: 4px; }
+.card.today { width: 100%; display: flex; align-items: center; justify-content: space-between; text-align: left; }
+.card.today > span { display: flex; flex-direction: column; gap: 4px; }
 .plainb { width: 100%; text-align: left; display: block; }
 .gname { font-size: 19px; font-weight: 500; }
 .goal-foot { margin-top: 18px; display: grid; gap: 10px; justify-items: start; }
